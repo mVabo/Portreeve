@@ -572,6 +572,7 @@ impl Render for Portreeve {
             228.
         };
         self.main_w = f32::from(window.viewport_size().width) - sidebar_w;
+        self.main_h = f32::from(window.viewport_size().height) - 102.;
         let p = self.pal;
 
         let body: AnyElement = if self.page == Page::Settings {

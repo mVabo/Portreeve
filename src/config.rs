@@ -47,7 +47,7 @@ pub struct General {
 pub struct Appearance {
     /// dark, light or system.
     pub theme: String,
-    /// violet, blue, cyan, emerald, amber, rose, or a hex colour like "#7c3aed".
+    /// orange, violet, blue, cyan, emerald, amber, rose, or a hex colour like "#7c3aed".
     pub accent: String,
     /// Tighter rows in lists.
     /// Translucent "liquid glass" surfaces over a blurred desktop.
@@ -148,7 +148,7 @@ impl Default for Config {
 impl Default for General {
     fn default() -> Self {
         Self {
-            default_engine: "Docker Engine".into(),
+            default_engine: "Colima".into(),
             auto_fallback: true,
             refresh_interval_ms: 5000,
             confirm_destructive: true,
@@ -165,7 +165,7 @@ impl Default for Appearance {
     fn default() -> Self {
         Self {
             theme: "system".into(),
-            accent: "violet".into(),
+            accent: "orange".into(),
             glass: true,
             glass_strength: 50,
             compact: false,
@@ -189,6 +189,12 @@ impl Default for Logs {
 pub fn default_engines() -> Vec<EngineProfile> {
     vec![
         EngineProfile {
+            name: "Colima".into(),
+            kind: EngineKind::Colima,
+            host: None,
+            cert_path: None,
+        },
+        EngineProfile {
             name: "Docker Engine".into(),
             kind: EngineKind::Docker,
             host: None,
@@ -200,16 +206,11 @@ pub fn default_engines() -> Vec<EngineProfile> {
             host: None,
             cert_path: None,
         },
-        EngineProfile {
-            name: "Colima".into(),
-            kind: EngineKind::Colima,
-            host: None,
-            cert_path: None,
-        },
     ]
 }
 
 pub const ACCENTS: &[(&str, u32)] = &[
+    ("orange", 0xf97316),
     ("violet", 0x8b5cf6),
     ("blue", 0x3b82f6),
     ("cyan", 0x06b6d4),

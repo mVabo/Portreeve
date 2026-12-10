@@ -1,0 +1,342 @@
+//! `portreeve --shots <dir>`: walks through the pages and saves a picture of
+//! each, for the README. Meant to be run against the demo engine
+//! (`scripts/demo-engine.sh`), not someone's real containers.
+//!
+//! The app photographs its own window, which macOS allows without the
+//! screen-recording permission.
+
+use crate::app::*;
+use gpui_kit::*;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use std::time::Duration;
+
+/// Where pictures go; set when the app is started with `--shots`.
+pub static DIR: OnceLock<PathBuf> = OnceLock::new();
+/// An image to put behind the window in the pictures (`--backdrop`).
+pub static BACKDROP: OnceLock<PathBuf> = OnceLock::new();
+/// How much of the backdrop shows around the window, in points (about 1 cm).
+pub const MARGIN: f32 = 40.;
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use std::ffi::{CString, c_char, c_void};
+    use std::path::Path;
+
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct CGRect {
+        x: f64,
+        y: f64,
+        w: f64,
+        h: f64,
+    }
+
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        fn CFArrayGetCount(array: *const c_void) -> isize;
+        fn CFArrayGetValueAtIndex(array: *const c_void, index: isize) -> *const c_void;
+        fn CFDictionaryGetValue(dict: *const c_void, key: *const c_void) -> *const c_void;
+        fn CFNumberGetValue(number: *const c_void, kind: isize, out: *mut c_void) -> bool;
+        fn CFStringCreateWithCString(
+            alloc: *const c_void,
+            s: *const c_char,
+            encoding: u32,
+        ) -> *const c_void;
+        fn CFURLCreateFromFileSystemRepresentation(
+            alloc: *const c_void,
+            path: *const u8,
+            len: isize,
+            is_dir: bool,
+        ) -> *const c_void;
+        fn CFRelease(object: *const c_void);
+    }
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        static kCGWindowOwnerPID: *const c_void;
+        static kCGWindowNumber: *const c_void;
+        static kCGWindowLayer: *const c_void;
+        static kCGWindowBounds: *const c_void;
+        fn CGRectMakeWithDictionaryRepresentation(dict: *const c_void, rect: *mut CGRect) -> bool;
+        fn CGWindowListCopyWindowInfo(option: u32, relative_to: u32) -> *const c_void;
+        fn CGWindowListCreateImage(
+            bounds: CGRect,
+            option: u32,
+            window: u32,
+            image: u32,
+        ) -> *const c_void;
+        fn CGImageRelease(image: *const c_void);
+    }
+
+    #[link(name = "ImageIO", kind = "framework")]
+    unsafe extern "C" {
+        fn CGImageDestinationCreateWithURL(
+            url: *const c_void,
+            kind: *const c_void,
+            count: usize,
+            options: *const c_void,
+        ) -> *const c_void;
+        fn CGImageDestinationAddImage(
+            dest: *const c_void,
+            image: *const c_void,
+            properties: *const c_void,
+        );
+        fn CGImageDestinationFinalize(dest: *const c_void) -> bool;
+    }
+
+    const CF_NUMBER_INT: isize = 9; // kCFNumberIntType
+    const UTF8: u32 = 0x0800_0100;
+
+    unsafe fn int(dict: *const c_void, key: *const c_void) -> Option<i32> {
+        let value = unsafe { CFDictionaryGetValue(dict, key) };
+        let mut out: i32 = 0;
+        (!value.is_null()
+            && unsafe { CFNumberGetValue(value, CF_NUMBER_INT, (&raw mut out).cast()) })
+        .then_some(out)
+    }
+
+    /// The window-server number and frame of this process's frontmost window.
+    fn own_window() -> Option<(u32, CGRect)> {
+        unsafe {
+            // On-screen windows, front to back, without desktop elements.
+            let list = CGWindowListCopyWindowInfo(1 | 16, 0);
+            if list.is_null() {
+                return None;
+            }
+            let pid = std::process::id() as i32;
+            let mut found = None;
+            for i in 0..CFArrayGetCount(list) {
+                let dict = CFArrayGetValueAtIndex(list, i);
+                if int(dict, kCGWindowOwnerPID) == Some(pid) && int(dict, kCGWindowLayer) == Some(0)
+                {
+                    let mut frame = CGRect {
+                        x: 0.,
+                        y: 0.,
+                        w: 0.,
+                        h: 0.,
+                    };
+                    let bounds = CFDictionaryGetValue(dict, kCGWindowBounds);
+                    if !bounds.is_null()
+                        && CGRectMakeWithDictionaryRepresentation(bounds, &raw mut frame)
+                    {
+                        found = int(dict, kCGWindowNumber).map(|n| (n as u32, frame));
+                    }
+                    break;
+                }
+            }
+            CFRelease(list);
+            found
+        }
+    }
+
+    /// Saves a picture of the app's window. With `backdrop`, whatever of this
+    /// app lies behind it is included, so a translucent window shows through.
+    pub fn capture(path: &Path, backdrop: bool) -> bool {
+        let Some((window, frame)) = own_window() else {
+            return false;
+        };
+        let Ok(kind) = CString::new("public.png") else {
+            return false;
+        };
+        let bytes = path.as_os_str().as_encoded_bytes();
+        unsafe {
+            let image = if backdrop {
+                // This window and what is below it (4 | 8), with a margin around its frame.
+                let m = super::MARGIN as f64;
+                let area = CGRect {
+                    x: frame.x - m,
+                    y: frame.y - m,
+                    w: frame.w + 2. * m,
+                    h: frame.h + 2. * m,
+                };
+                CGWindowListCreateImage(area, 4 | 8, window, 8)
+            } else {
+                // A "null" rectangle means the window's own bounds; only this
+                // window (8), without its shadow (1), at full resolution (8).
+                let null = CGRect {
+                    x: f64::INFINITY,
+                    y: f64::INFINITY,
+                    w: 0.,
+                    h: 0.,
+                };
+                CGWindowListCreateImage(null, 8, window, 1 | 8)
+            };
+            if image.is_null() {
+                return false;
+            }
+            let url = CFURLCreateFromFileSystemRepresentation(
+                std::ptr::null(),
+                bytes.as_ptr(),
+                bytes.len() as isize,
+                false,
+            );
+            let kind = CFStringCreateWithCString(std::ptr::null(), kind.as_ptr(), UTF8);
+            let dest = CGImageDestinationCreateWithURL(url, kind, 1, std::ptr::null());
+            let ok = !dest.is_null() && {
+                CGImageDestinationAddImage(dest, image, std::ptr::null());
+                CGImageDestinationFinalize(dest)
+            };
+            if !dest.is_null() {
+                CFRelease(dest);
+            }
+            CFRelease(kind);
+            CFRelease(url);
+            CGImageRelease(image);
+            ok
+        }
+    }
+}
+
+/// A window showing the backdrop image, placed right behind the main window.
+pub struct Backdrop(pub PathBuf);
+
+impl Render for Backdrop {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        img(self.0.clone()).size_full().object_fit(ObjectFit::Cover)
+    }
+}
+
+fn capture(path: &Path, backdrop: bool) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        mac::capture(path, backdrop)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (path, backdrop);
+        false
+    }
+}
+
+impl Portreeve {
+    /// Starts the walk-through if the app was launched with `--shots`.
+    pub fn start_shots(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(dir) = DIR.get().cloned() else {
+            return;
+        };
+        let _ = std::fs::create_dir_all(&dir);
+        // Glass only differs in its look, so two pages are enough to show it.
+        let glass = self.cfg.appearance.glass;
+        let backdrop = BACKDROP.get().is_some();
+        cx.spawn_in(window, async move |this, cx| {
+            let executor = cx.background_executor().clone();
+            let pause = |ms: u64| executor.timer(Duration::from_millis(ms));
+            let shoot = |name: &str| {
+                let path = dir.join(format!("{name}.png"));
+                println!(
+                    "{} {}",
+                    if capture(&path, backdrop) {
+                        "saved"
+                    } else {
+                        "FAILED"
+                    },
+                    path.display()
+                );
+            };
+            // Wait for the engine and the first readings. A window hidden behind
+            // other apps is not redrawn, so keep bringing this one to the front.
+            for _ in 0..120 {
+                cx.update(|_, cx| cx.activate(true)).ok();
+                pause(500).await;
+                let ready = this
+                    .update(cx, |this, _| this.loaded && !this.stats.is_empty())
+                    .unwrap_or(false);
+                if ready {
+                    break;
+                }
+            }
+            pause(4000).await;
+            let started = std::time::Instant::now();
+
+            let pages = [
+                (Page::Dashboard, "dashboard"),
+                (Page::Containers, "containers"),
+                (Page::Images, "images"),
+                (Page::Volumes, "volumes"),
+                (Page::Networks, "networks"),
+                (Page::Topology, "topology"),
+            ];
+            for (page, name) in pages {
+                if glass && !matches!(page, Page::Dashboard | Page::Topology) {
+                    continue;
+                }
+                this.update_in(cx, |this, window, cx| this.go(page, window, cx))
+                    .ok();
+                cx.update(|_, cx| cx.activate(true)).ok();
+                // Long enough for a topology pulse to be mid-flight.
+                pause(1400).await;
+                shoot(name);
+            }
+
+            if glass {
+                cx.update(|_, cx| cx.quit()).ok();
+                return;
+            }
+
+            // One node traced, to show how a selection lights up its path.
+            this.update_in(cx, |this, _, cx| {
+                let pick = this
+                    .snap
+                    .containers
+                    .iter()
+                    .find(|c| c.state.is_active() && !c.volumes.is_empty() && !c.ports.is_empty())
+                    .map(|c| format!("c:{}", c.id));
+                this.topo_focus = pick;
+                cx.notify();
+            })
+            .ok();
+            cx.update(|_, cx| cx.activate(true)).ok();
+            pause(1400).await;
+            shoot("topology-trace");
+            this.update(cx, |this, _| this.topo_focus = None).ok();
+
+            // A container's detail pages.
+            // A database has the most to show: mounts, environment, a health check, logs.
+            let busiest = this
+                .update(cx, |this, _| {
+                    let running = || this.snap.containers.iter().filter(|c| c.state.is_active());
+                    running()
+                        .find(|c| c.name.contains("-db-"))
+                        .or_else(|| running().next())
+                        .map(|c| c.id.clone())
+                })
+                .ok()
+                .flatten();
+            if let Some(id) = busiest {
+                for (tab, name) in [
+                    (DetailTab::Overview, "container"),
+                    (DetailTab::Logs, "logs"),
+                ] {
+                    let id = id.clone();
+                    this.update_in(cx, |this, window, cx| {
+                        this.page = Page::Containers;
+                        this.open_detail(id, tab, window, cx)
+                    })
+                    .ok();
+                    cx.update(|_, cx| cx.activate(true)).ok();
+                    pause(2500).await;
+                    shoot(name);
+                }
+            }
+
+            this.update_in(cx, |this, window, cx| this.go(Page::Settings, window, cx))
+                .ok();
+            cx.update(|_, cx| cx.activate(true)).ok();
+            pause(1200).await;
+            shoot("settings");
+
+            // Activity needs a while of history before spikes can be told apart.
+            this.update_in(cx, |this, window, cx| this.go(Page::Activity, window, cx))
+                .ok();
+            while started.elapsed() < Duration::from_secs(150) {
+                pause(1000).await;
+            }
+            cx.update(|_, cx| cx.activate(true)).ok();
+            pause(1500).await;
+            shoot("activity");
+            cx.update(|_, cx| cx.quit()).ok();
+        })
+        .detach();
+    }
+}

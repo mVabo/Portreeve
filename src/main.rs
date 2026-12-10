@@ -6,6 +6,7 @@ mod install;
 mod migrate;
 mod pages;
 mod shell;
+mod shots;
 mod topology;
 mod util;
 
@@ -103,6 +104,20 @@ macro_rules! key {
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    if let Some(dir) = args
+        .iter()
+        .position(|a| a == "--shots")
+        .and_then(|at| args.get(at + 1))
+    {
+        let _ = shots::DIR.set(dir.into());
+        if let Some(image) = args
+            .iter()
+            .position(|a| a == "--backdrop")
+            .and_then(|at| args.get(at + 1))
+        {
+            let _ = shots::BACKDROP.set(image.into());
+        }
+    }
     if let Some(at) = args.iter().position(|a| a == "--import") {
         return import(&args[at + 1..]);
     }
@@ -140,14 +155,41 @@ fn main() -> anyhow::Result<()> {
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                     None,
-                    size(px(1280.), px(800.)),
+                    // Pictures for the README get a little more room.
+                    if shots::DIR.get().is_some() {
+                        size(px(1440.), px(900.))
+                    } else {
+                        size(px(1280.), px(800.))
+                    },
                     cx,
                 ))),
                 window_min_size: Some(size(px(960.), px(560.))),
                 ..TitleBar::window_options()
             };
+            // Pictures show the window on a backdrop (`--backdrop <image>`, e.g.
+            // the desktop wallpaper), with a margin around it.
+            if let Some(image) = shots::BACKDROP.get() {
+                // A little larger than the pictured area, so its own edge never shows.
+                let margin = px(shots::MARGIN * 2. + 60.);
+                let backdrop = WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                        None,
+                        size(px(1440.) + margin, px(900.) + margin),
+                        cx,
+                    ))),
+                    titlebar: None,
+                    ..Default::default()
+                };
+                let image = image.clone();
+                gpui_kit::open_window(backdrop, cx, |_, cx| cx.new(|_| shots::Backdrop(image)))
+                    .detach_and_log_err(cx);
+            }
             gpui_kit::open_window(options, cx, |window, cx| {
-                cx.new(|cx| Portreeve::new(window, cx))
+                cx.new(|cx| {
+                    let mut app = Portreeve::new(window, cx);
+                    app.start_shots(window, cx);
+                    app
+                })
             })
             .detach_and_log_err(cx);
             cx.activate(true);

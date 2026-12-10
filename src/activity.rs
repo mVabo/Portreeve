@@ -337,26 +337,21 @@ impl Portreeve {
             .into_iter()
             .map(|(c, h, sum)| {
                 let now_cpu = self.stats.get(&c.id).map(|s| s.cpu);
+                // The chart spans the history there is (at least two minutes), up to
+                // the full window, so a short history is not squeezed into a corner.
+                let span = h.samples.front().map_or(WINDOW_SECS, |first| {
+                    (t_now - first.t).clamp(120., WINDOW_SECS)
+                });
                 let points: Vec<(f32, f32)> = h
                     .samples
                     .iter()
-                    .map(|s| {
-                        (
-                            ((s.t - (t_now - WINDOW_SECS)) / WINDOW_SECS) as f32,
-                            s.cpu as f32,
-                        )
-                    })
+                    .map(|s| (((s.t - (t_now - span)) / span) as f32, s.cpu as f32))
                     .collect();
                 let marks: Vec<(f32, f32)> = h
                     .spikes
                     .iter()
-                    .filter(|s| t_now - s.t <= WINDOW_SECS)
-                    .map(|s| {
-                        (
-                            ((s.t - (t_now - WINDOW_SECS)) / WINDOW_SECS) as f32,
-                            s.peak as f32,
-                        )
-                    })
+                    .filter(|s| t_now - s.t <= span)
+                    .map(|s| (((s.t - (t_now - span)) / span) as f32, s.peak as f32))
                     .collect();
                 let top = (sum.cpu_max as f32).max(10.);
                 let (line, mark) = (p.accent, p.amber);

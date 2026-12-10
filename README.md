@@ -1,7 +1,15 @@
-# Portreeve
+<div align="center">
+  <img src="assets/logo.png" alt="Portreeve logo" width="128" />
+  <h1>Portreeve</h1>
+  <p>A fast, native container manager for Docker Engine, Moby and Colima.</p>
+  <a href="https://github.com/mVabo/Portreeve/actions/workflows/ci.yml"><img src="https://github.com/mVabo/Portreeve/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache 2.0" /></a>
+</div>
 
-A fast, native container manager written in Rust with [GPUI](https://www.gpui.rs). It talks to
-Docker Engine, Moby (Rancher Desktop), Colima and remote engines over the Docker Engine API.
+<br />
+
+Written in Rust with [GPUI](https://www.gpui.rs). It talks to Docker Engine, Moby (Rancher
+Desktop), Colima and remote engines over the Docker Engine API.
 
 Developed and tested on macOS. Linux support is written but has not been tried on a real
 machine yet; reports are welcome.
@@ -40,7 +48,8 @@ System Settings → Privacy & Security on first launch.
 
 ## Engines
 
-Portreeve looks for each engine's socket in its usual places. Switch engines from the card at
+Portreeve looks for each engine's socket in its usual places. Colima is the default; if it is
+not running, the next engine that is gets used. Switch engines from the card at
 the bottom of the sidebar, or add more in Settings → Engines or the config file:
 
     [[engine]]
@@ -85,6 +94,14 @@ Cmd on macOS, Ctrl on Linux.
 | R | Refresh |
 | F | Search |
 | [ | Back |
+
+## Trying it without your own containers
+
+    ./scripts/demo-engine.sh up      # a throwaway engine with example projects
+    ./scripts/demo-engine.sh down    # remove it again
+
+`up` prints the few config lines that point Portreeve at it. The demo engine's API listens on
+127.0.0.1:23750 without authentication while it is up.
 
 ## Contributing
 

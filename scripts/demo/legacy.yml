@@ -1,0 +1,6 @@
+name: legacy
+services:
+  site:
+    image: nginx:alpine
+  sessions:
+    image: redis:7-alpine

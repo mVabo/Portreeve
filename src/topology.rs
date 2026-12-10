@@ -546,14 +546,7 @@ impl Portreeve {
         // Where each node sits on the canvas: where the user dragged it, or else
         // its place in the three columns.
         let pan = self.topo_pan;
-        let world_w = self.main_w.max(PAD * 2. + side_w * 3. + mid_w + 3. * 70.);
         let spacing = self.cfg.topology.spacing.clamp(50, 300);
-        let gap_x = (world_w - PAD * 2. - side_w * 3. - mid_w) / 3. * spacing as f32 / 100.;
-        // Left to right, the way data flows: volume → container → network → port.
-        let vol_x = PAD;
-        let cont_x = vol_x + side_w + gap_x;
-        let net_x = cont_x + mid_w + gap_x;
-        let port_x = net_x + side_w + gap_x;
         let moved = &self.topo_pos;
         let place = |key: &str, x: f32, y: f32| moved.get(key).copied().unwrap_or((x, y));
         let cont_key = |pos: usize| format!("c:{}", snap.containers[containers[pos]].id);
@@ -626,6 +619,34 @@ impl Portreeve {
                     .collect(),
             );
         }
+
+        // Zoom: by default the whole graph is shrunk to fit the window (never
+        // enlarged); the user can override it.
+        let bottom = [&cy, &port_c, &net_c, &vol_c]
+            .iter()
+            .flat_map(|col| col.iter().copied())
+            .fold(cursor, |a, c| a.max(c + NODE_H / 2.))
+            + FRAME_PAD
+            + PAD;
+        let view_h = (self.main_h - if issues.is_empty() { 0. } else { 36. }).max(200.);
+        let min_w = PAD * 2. + side_w * 3. + mid_w + 3. * 70.;
+        let wanted = self
+            .topo_zoom
+            .unwrap_or((view_h / bottom).min(1.))
+            .clamp(0.4, 1.6);
+        // A zoomed-out canvas has more room sideways; the columns spread to use it.
+        let world_w = (self.main_w / wanted).max(min_w);
+        let z = if self.topo_zoom.is_none() {
+            wanted.min(self.main_w / world_w).max(0.4)
+        } else {
+            wanted
+        };
+        let gap_x = (world_w - PAD * 2. - side_w * 3. - mid_w) / 3. * spacing as f32 / 100.;
+        // Left to right, the way data flows: volume → container → network → port.
+        let vol_x = PAD;
+        let cont_x = vol_x + side_w + gap_x;
+        let net_x = cont_x + mid_w + gap_x;
+        let port_x = net_x + side_w + gap_x;
 
         let port_at: Vec<(f32, f32)> = ports
             .iter()
@@ -723,7 +744,7 @@ impl Portreeve {
                     }
                     y += GRID;
                 }
-                let at = |x: f32, y: f32| point(px(ox + pan.0 + x), px(oy + pan.1 + y));
+                let at = |x: f32, y: f32| point(px(ox + pan.0 + x * z), px(oy + pan.1 + y * z));
                 let mut animated = false;
                 for (a, b, color, width, live) in draw {
                     let bend = bend(a, b);
@@ -750,7 +771,7 @@ impl Portreeve {
                         // A small circle with a short fading tail; it grows out of
                         // the node it leaves and shrinks into the one it reaches.
                         let grow = (raw / 0.18).min(1.).min((1. - raw) / 0.18);
-                        let r = (width * 2.).max(3.6);
+                        let r = (width * 2.).max(3.6) * z.max(0.6);
                         for (back, scale, alpha) in
                             [(0.09, 0.5, 0.25), (0.045, 0.75, 0.5), (0., 1., 1.)]
                         {
@@ -800,13 +821,14 @@ impl Portreeve {
             h_flex()
                 .id(ElementId::Name(key.into()))
                 .absolute()
-                .left(px(at.0 + pan.0))
-                .top(px(at.1 + pan.1))
-                .w(px(width))
-                .h(px(NODE_H))
-                .px(px(12.))
-                .gap(px(10.))
-                .rounded(px(10.))
+                .left(px(at.0 * z + pan.0))
+                .top(px(at.1 * z + pan.1))
+                .w(px(width * z))
+                .h(px(NODE_H * z))
+                .px(px(12. * z))
+                .gap(px(10. * z))
+                .rounded(px(10. * z))
+                .text_size(px(13. * z))
                 .border_1()
                 .border_color(if selected { p.accent } else { p.border })
                 .bg(p.card)
@@ -849,7 +871,7 @@ impl Portreeve {
                 .child(
                     div()
                         .truncate()
-                        .text_size(px(11.))
+                        .text_size(px(11. * z))
                         .text_color(p.faint)
                         .child(sub),
                 )
@@ -857,11 +879,11 @@ impl Portreeve {
         let column_head = |title: &'static str, count: usize, x: f32, y: f32| {
             h_flex()
                 .absolute()
-                .left(px(x + pan.0))
-                .top(px(y + pan.1))
-                .h(px(HEAD_H - GAP))
+                .left(px(x * z + pan.0))
+                .top(px(y * z + pan.1))
+                .h(px((HEAD_H - GAP) * z))
                 .gap(px(6.))
-                .text_size(px(11.))
+                .text_size(px(11. * z))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(p.faint)
                 .child(title)
@@ -909,11 +931,12 @@ impl Portreeve {
             items.push(
                 div()
                     .absolute()
-                    .left(px(x0 - FRAME_PAD + pan.0))
-                    .top(px(y0 - head + pan.1))
-                    .w(px(x1 - x0 + mid_w + FRAME_PAD * 2.))
-                    .h(px(y1 - y0 + NODE_H + head + FRAME_PAD))
-                    .rounded(px(14.))
+                    .left(px((x0 - FRAME_PAD) * z + pan.0))
+                    .top(px((y0 - head) * z + pan.1))
+                    .w(px((x1 - x0 + mid_w + FRAME_PAD * 2.) * z))
+                    .h(px((y1 - y0 + NODE_H + head + FRAME_PAD) * z))
+                    .rounded(px(14. * z))
+                    .text_size(px(13. * z))
                     .border_1()
                     // A project with nothing running is grey rather than accent-tinted.
                     .map(|d| {
@@ -928,10 +951,10 @@ impl Portreeve {
                     .child(
                         h_flex()
                             .id(("topo-frame", ix))
-                            .h(px(FRAME_LABEL))
-                            .m(px(FRAME_PAD - 1.))
-                            .px(px(4.))
-                            .gap(px(7.))
+                            .h(px(FRAME_LABEL * z))
+                            .m(px((FRAME_PAD - 1.) * z))
+                            .px(px(4. * z))
+                            .gap(px(7. * z))
                             .cursor(CursorStyle::OpenHand)
                             .when(faded, |d| d.opacity(0.4))
                             // Dragging the label moves the whole project.
@@ -948,7 +971,7 @@ impl Portreeve {
                             )
                             .child(icon(
                                 IconName::Layers,
-                                14.,
+                                14. * z,
                                 if running == 0 { p.faint } else { p.accent },
                             ))
                             .child(
@@ -962,7 +985,7 @@ impl Portreeve {
                             )
                             .child(
                                 div()
-                                    .text_size(px(11.))
+                                    .text_size(px(11. * z))
                                     .text_color(if running > 0 { p.green } else { p.faint })
                                     .child(format!("{running}/{} running", members.len())),
                             ),
@@ -981,7 +1004,7 @@ impl Portreeve {
                         } else {
                             IconName::Plug
                         },
-                        15.,
+                        15. * z,
                         if port.conflict { p.amber } else { p.muted },
                     ))
                     .child(label(
@@ -1011,7 +1034,7 @@ impl Portreeve {
                 .map_or(0, |v| v.in_use);
             items.push(
                 node(format!("v:{name}"), vol_at[ix], side_w, cx)
-                    .child(icon(IconName::HardDrive, 15., p.muted))
+                    .child(icon(IconName::HardDrive, 15. * z, p.muted))
                     .child(label(
                         name.clone(),
                         format!(
@@ -1031,7 +1054,7 @@ impl Portreeve {
                     .child(
                         div()
                             .flex_none()
-                            .size(px(8.))
+                            .size(px(8. * z))
                             .rounded_full()
                             .bg(state_color(c.state, &p)),
                     )
@@ -1064,7 +1087,7 @@ impl Portreeve {
                 node(format!("n:{name}"), net_at[ix], side_w, cx)
                     .child(icon(
                         IconName::Network,
-                        15.,
+                        15. * z,
                         if *members == 0 { p.faint } else { p.accent },
                     ))
                     .child(label(name.clone(), sub))
@@ -1073,7 +1096,8 @@ impl Portreeve {
                     .into_any_element(),
             );
         }
-        let arranged = !self.topo_pos.is_empty() || self.topo_pan != (0., 0.);
+        let arranged =
+            !self.topo_pos.is_empty() || self.topo_pan != (0., 0.) || self.topo_zoom.is_some();
 
         // The options walk-through: shown on the first visit, and from "Options".
         let tour: Option<AnyElement> = (!self.cfg.topology.intro_done || self.topo_tour_open).then(|| {
@@ -1438,8 +1462,50 @@ impl Portreeve {
                         div()
                             .text_size(px(12.))
                             .text_color(p.faint)
-                            .child("Drag to arrange · click to trace"),
+                            .child("Drag to arrange · click to trace · ⌘-scroll to zoom"),
                     )
+                    .child({
+                        let nudge = |id: &'static str, sign: &'static str, by: f32| {
+                            h_flex()
+                                .id(id)
+                                .size(px(28.))
+                                .justify_center()
+                                .rounded(px(8.))
+                                .border_1()
+                                .border_color(p.border)
+                                .text_color(p.muted)
+                                .cursor_pointer()
+                                .hover(|s| s.bg(p.hover).text_color(p.text))
+                                .child(sign)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.topo_zoom = Some((z + by).clamp(0.4, 1.6));
+                                    cx.notify();
+                                }))
+                        };
+                        h_flex()
+                            .gap(px(4.))
+                            .child(nudge("t-zoom-out", "−", -0.1))
+                            .child(
+                                h_flex()
+                                    .id("t-zoom-fit")
+                                    .h(px(28.))
+                                    .w(px(52.))
+                                    .justify_center()
+                                    .rounded(px(8.))
+                                    .text_size(px(12.))
+                                    .text_color(p.muted)
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(p.hover).text_color(p.text))
+                                    .child(format!("{:.0}%", z * 100.))
+                                    // Clicking the percentage goes back to fitting the window.
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.topo_zoom = None;
+                                        this.topo_pan = (0., 0.);
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(nudge("t-zoom-in", "+", 0.1))
+                    })
                     .child(
                         h_flex()
                             .id("t-options")
@@ -1476,6 +1542,7 @@ impl Portreeve {
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.topo_pos.clear();
                                     this.topo_pan = (0., 0.);
+                                    this.topo_zoom = None;
                                     cx.notify();
                                 })),
                         )
@@ -1528,7 +1595,7 @@ impl Portreeve {
                                     });
                                 }),
                             )
-                            .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
+                            .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| {
                                 if e.pressed_button != Some(MouseButton::Left) {
                                     this.topo_drag = None;
                                     return;
@@ -1552,7 +1619,9 @@ impl Portreeve {
                                         this.topo_moved |= dx.abs() + dy.abs() > 3.;
                                         if this.topo_moved {
                                             for (key, at) in starts.clone() {
-                                                this.topo_pos.insert(key, (at.0 + dx, at.1 + dy));
+                                                // Screen distance to canvas distance.
+                                                this.topo_pos
+                                                    .insert(key, (at.0 + dx / z, at.1 + dy / z));
                                             }
                                         }
                                     }
@@ -1563,12 +1632,22 @@ impl Portreeve {
                                 MouseButton::Left,
                                 cx.listener(|this, _, _, _| this.topo_drag = None),
                             )
-                            .on_scroll_wheel(cx.listener(|this, e: &ScrollWheelEvent, _, cx| {
-                                let d = e.delta.pixel_delta(px(20.));
-                                this.topo_pan.0 += f32::from(d.x);
-                                this.topo_pan.1 += f32::from(d.y);
-                                cx.notify();
-                            }))
+                            .on_scroll_wheel(cx.listener(
+                                move |this, e: &ScrollWheelEvent, _, cx| {
+                                    let d = e.delta.pixel_delta(px(20.));
+                                    // Scrolling pans; with Cmd (Ctrl on Linux) held it zooms.
+                                    if e.modifiers.secondary(&**cx) {
+                                        let to =
+                                            (z * (1. + f32::from(d.y) * 0.004)).clamp(0.4, 1.6);
+                                        this.topo_zoom = Some(to);
+                                        cx.notify();
+                                        return;
+                                    }
+                                    this.topo_pan.0 += f32::from(d.x);
+                                    this.topo_pan.1 += f32::from(d.y);
+                                    cx.notify();
+                                },
+                            ))
                             .child(lines)
                             .children(items)
                             .children(tour),

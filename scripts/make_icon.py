@@ -1,4 +1,4 @@
-"""Draws the app icon (stacked containers on a violet tile) as a 1024px PNG. No dependencies."""
+"""Draws the app icon (stacked containers on an orange tile) as a 1024px PNG. No dependencies."""
 import struct, sys, zlib
 
 N = 1024
@@ -19,7 +19,7 @@ rows = bytearray()
 for y in range(N):
     rows.append(0)
     t = y / N
-    top, bottom = (167, 139, 250), (109, 40, 217)
+    top, bottom = (253, 151, 62), (234, 88, 12)
     base = [top[i] + (bottom[i] - top[i]) * t for i in range(3)]
     for x in range(N):
         px, py = x + 0.5, y + 0.5

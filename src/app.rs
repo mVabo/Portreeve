@@ -339,6 +339,10 @@ pub struct Portreeve {
     pub topo_drag: Option<TopoDrag>,
     /// Whether the last press turned into a drag, so it is not also taken as a click.
     pub topo_moved: bool,
+    /// Zoom of the topology canvas; `None` fits the whole graph in the window.
+    pub topo_zoom: Option<f32>,
+    /// Height available to a page's content, below the top bar and toolbar.
+    pub main_h: f32,
     /// The topology options walk-through: current step, and whether it was reopened.
     pub topo_tour: usize,
     /// Recent readings and spikes per container, for the Activity page.
@@ -459,6 +463,8 @@ impl Portreeve {
             topo_pos: HashMap::new(),
             topo_drag: None,
             topo_moved: false,
+            topo_zoom: None,
+            main_h: 650.,
             topo_tour: 0,
             history: HashMap::new(),
             topo_tour_open: false,
