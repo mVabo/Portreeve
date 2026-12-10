@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in Portreeve is broken or behaves unexpectedly
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Screenshots or a recording help a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Topology page
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Portreeve version or commit
+      placeholder: 0.1.0, or a commit hash
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: macOS 15.5 (Apple silicon), Ubuntu 24.04, …
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Container engine
+      options:
+        - Docker Engine
+        - Moby (Rancher Desktop)
+        - Colima
+        - Remote engine (SSH or TCP)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: probe
+    attributes:
+      label: Output of `portreeve --probe`
+      description: Prints what each configured engine reports. Remove anything you consider private, such as host names.
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Relevant parts of `~/.config/portreeve/config.toml`, terminal output, crash reports.
