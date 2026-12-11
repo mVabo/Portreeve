@@ -117,6 +117,13 @@ fn main() -> anyhow::Result<()> {
         {
             let _ = shots::BACKDROP.set(image.into());
         }
+        if let Some(image) = args
+            .iter()
+            .position(|a| a == "--backdrop-blur")
+            .and_then(|at| args.get(at + 1))
+        {
+            let _ = shots::BACKDROP_BLUR.set(image.into());
+        }
     }
     if let Some(at) = args.iter().position(|a| a == "--import") {
         return import(&args[at + 1..]);
@@ -181,8 +188,15 @@ fn main() -> anyhow::Result<()> {
                     ..Default::default()
                 };
                 let image = image.clone();
-                gpui_kit::open_window(backdrop, cx, |_, cx| cx.new(|_| shots::Backdrop(image)))
-                    .detach_and_log_err(cx);
+                gpui_kit::open_window(backdrop, cx, |_, cx| {
+                    cx.new(|_| shots::Backdrop {
+                        image,
+                        blurred: shots::BACKDROP_BLUR.get().cloned(),
+                        inset: shots::MARGIN + 30.,
+                        main: (1440., 900.),
+                    })
+                })
+                .detach_and_log_err(cx);
             }
             gpui_kit::open_window(options, cx, |window, cx| {
                 cx.new(|cx| {

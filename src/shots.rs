@@ -6,6 +6,7 @@
 //! screen-recording permission.
 
 use crate::app::*;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -15,6 +16,7 @@ use std::time::Duration;
 pub static DIR: OnceLock<PathBuf> = OnceLock::new();
 /// An image to put behind the window in the pictures (`--backdrop`).
 pub static BACKDROP: OnceLock<PathBuf> = OnceLock::new();
+pub static BACKDROP_BLUR: OnceLock<PathBuf> = OnceLock::new();
 /// How much of the backdrop shows around the window, in points (about 1 cm).
 pub const MARGIN: f32 = 40.;
 
@@ -150,7 +152,8 @@ mod mac {
                     w: frame.w + 2. * m,
                     h: frame.h + 2. * m,
                 };
-                CGWindowListCreateImage(area, 4 | 8, window, 8)
+                // One pixel per point (16), so every picture has the same size.
+                CGWindowListCreateImage(area, 4 | 8, window, 16)
             } else {
                 // A "null" rectangle means the window's own bounds; only this
                 // window (8), without its shadow (1), at full resolution (8).
@@ -189,11 +192,50 @@ mod mac {
 }
 
 /// A window showing the backdrop image, placed right behind the main window.
-pub struct Backdrop(pub PathBuf);
+///
+/// A picture of the window does not include the blur macOS applies behind a
+/// translucent window, so a blurred copy of the image (`--backdrop-blur`) can
+/// be laid exactly where the main window sits, to show what is seen on screen.
+pub struct Backdrop {
+    pub image: PathBuf,
+    pub blurred: Option<PathBuf>,
+    /// How far the main window is inset from this one's edges, and its size.
+    pub inset: f32,
+    pub main: (f32, f32),
+}
 
 impl Render for Backdrop {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        img(self.0.clone()).size_full().object_fit(ObjectFit::Cover)
+        let (w, h) = (self.main.0 + self.inset * 2., self.main.1 + self.inset * 2.);
+        let layer = |path: &PathBuf| {
+            img(path.clone())
+                .w(px(w))
+                .h(px(h))
+                .object_fit(ObjectFit::Cover)
+        };
+        div()
+            .size_full()
+            .relative()
+            .child(layer(&self.image))
+            .when_some(self.blurred.as_ref(), |d, blurred| {
+                d.child(
+                    div()
+                        .absolute()
+                        .left(px(self.inset))
+                        .top(px(self.inset))
+                        .w(px(self.main.0))
+                        .h(px(self.main.1))
+                        .rounded(px(10.))
+                        .overflow_hidden()
+                        // The same picture at the same place, so the two line up.
+                        .child(
+                            layer(blurred)
+                                .absolute()
+                                .left(px(-self.inset))
+                                .top(px(-self.inset)),
+                        ),
+                )
+            })
     }
 }
 

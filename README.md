@@ -8,32 +8,103 @@
 
 <br />
 
-Written in Rust with [GPUI](https://www.gpui.rs). It talks to Docker Engine, Moby (Rancher
-Desktop), Colima and remote engines over the Docker Engine API.
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/dashboard.jpg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/light/dashboard.jpg" />
+  <img src="docs/screenshots/light/dashboard.jpg" alt="The Portreeve dashboard" />
+</picture>
+</div>
+
+Portreeve is written in Rust with [GPUI](https://www.gpui.rs), so it opens instantly and stays
+light. It talks to Docker Engine, Moby (Rancher Desktop), Colima and remote engines over the
+Docker Engine API, and can run several of them side by side.
 
 Developed and tested on macOS. Linux support is written but has not been tried on a real
 machine yet; reports are welcome.
 
-## Features
+The pictures here follow your GitHub theme, and all show a
+[demo engine](#trying-it-without-your-own-containers) with made-up projects.
 
-- **Dashboard** with counts, system CPU, memory and disk use, running containers and clean-up.
-  Sections can be reordered or hidden.
-- **Containers** with search, state filters and Compose project grouping. Starting a project
-  follows `depends_on`, including waiting for health checks; stopping goes in reverse.
-- **Container detail**: ports, mounts, networks, environment, live stats, streaming logs with
-  filter and follow, and the raw inspect JSON.
-- **Kubernetes** view for pods running on the engine, grouped by namespace.
-- **Images, volumes and networks**: pull, remove, clean up.
-- **Topology**: a pannable canvas showing volumes → containers → networks → published ports,
-  with draggable nodes, click-to-trace, layers you can hide, and an optional pulse on live
-  connections.
-- **Activity**: CPU and memory over the last 15 minutes per container, with lowest, average and
-  highest use, and what coincided with each spike (health checks, traffic, startup, busiest
-  process).
-- **Several engines** side by side, with automatic fallback, a one-click Colima setup, remote
-  engines over SSH or TLS, and importing images, volumes, networks and containers from one
-  engine into another.
-- Light, dark and system themes, accent colours, and a translucent "liquid glass" look.
+## Topology
+
+A canvas of how everything is wired: volumes → containers → networks → published ports. It
+fits itself to the window, and you can pan, zoom and drag nodes or whole Compose projects
+around. Layers can be hidden, live connections can pulse, and the layout is ordered to keep
+lines from crossing.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/topology.jpg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/light/topology.jpg" />
+  <img src="docs/screenshots/light/topology.jpg" alt="Topology: volumes, containers, networks and ports" />
+</picture>
+
+Click anything to trace its path and fade out the rest:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/topology-trace.jpg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/light/topology-trace.jpg" />
+  <img src="docs/screenshots/light/topology-trace.jpg" alt="Topology with one container traced" />
+</picture>
+
+## Activity
+
+CPU and memory per container over the last 15 minutes, with the lowest, average and highest
+use. Each spike is listed with what coincided with it: a health check, network traffic, a
+restart, or the busiest process at that moment.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/activity.jpg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/light/activity.jpg" />
+  <img src="docs/screenshots/light/activity.jpg" alt="Activity: usage history and what caused each spike" />
+</picture>
+
+## Containers
+
+Search, state filters and Compose project grouping. Starting a project follows `depends_on`,
+including waiting for health checks; stopping goes in reverse.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/containers.jpg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/light/containers.jpg" />
+  <img src="docs/screenshots/light/containers.jpg" alt="Containers grouped by Compose project" />
+</picture>
+
+Each container has its ports, mounts, networks, environment and live stats, the raw inspect
+JSON, and streaming logs with filter and follow.
+
+| | |
+| --- | --- |
+| ![Container detail](docs/screenshots/light/container.jpg) | ![Container logs](docs/screenshots/dark/logs.jpg) |
+
+## Images, volumes and networks
+
+Pull, remove and clean up, with what is in use and what is not. There is also a Kubernetes
+view for pods running on the engine, grouped by namespace.
+
+| | | |
+| --- | --- | --- |
+| ![Images](docs/screenshots/light/images.jpg) | ![Volumes](docs/screenshots/dark/volumes.jpg) | ![Networks](docs/screenshots/light/networks.jpg) |
+
+## Make it yours
+
+Light, dark or follow the system; seven accent colours or any hex colour; compact rows; and an
+optional translucent "liquid glass" look that lets your desktop through. Dashboard sections
+can be reordered by dragging, or hidden.
+
+| | Solid | Liquid glass |
+| --- | --- | --- |
+| **Light** | ![Light](docs/screenshots/light/dashboard.jpg) | ![Light glass](docs/screenshots/light-glass/dashboard.jpg) |
+| **Dark** | ![Dark](docs/screenshots/dark/dashboard.jpg) | ![Dark glass](docs/screenshots/dark-glass/dashboard.jpg) |
+| **Light** | ![Light topology](docs/screenshots/light/topology.jpg) | ![Light glass topology](docs/screenshots/light-glass/topology.jpg) |
+| **Dark** | ![Dark topology](docs/screenshots/dark/topology.jpg) | ![Dark glass topology](docs/screenshots/dark-glass/topology.jpg) |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/settings.jpg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/light/settings.jpg" />
+  <img src="docs/screenshots/light/settings.jpg" alt="Settings: engines and appearance" />
+</picture>
+
 
 ## Build and run
 
@@ -102,6 +173,8 @@ Cmd on macOS, Ctrl on Linux.
 
 `up` prints the few config lines that point Portreeve at it. The demo engine's API listens on
 127.0.0.1:23750 without authentication while it is up.
+
+The pictures in this file are taken from it with `./scripts/screenshots.sh` (macOS).
 
 ## Contributing
 
