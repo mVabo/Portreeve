@@ -120,7 +120,8 @@ can be reordered by dragging, or hidden.
 
 The command at the top installs the latest release: `Portreeve.app` into `/Applications` on
 macOS (Apple silicon and Intel), or `~/.local/bin/portreeve` with a menu entry on Linux
-(x86_64 and aarch64). Run it again to update.
+(x86_64 and aarch64). Run it again to update. On Linux it needs a desktop with Vulkan, and
+the installer lists any system library that is missing (usually `libxkbcommon-x11`).
 
 You can also take the files from the
 [Releases](https://github.com/mVabo/Portreeve/releases/latest) page. The macOS app is not

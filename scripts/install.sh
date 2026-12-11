@@ -53,6 +53,10 @@ Linux)
     sed "s|^Exec=.*|Exec=$HOME/.local/bin/portreeve|" "$tmp/$name/portreeve.desktop" \
         > "$data/applications/portreeve.desktop"
     echo "Installed $HOME/.local/bin/portreeve"
+    missing=$(ldd "$HOME/.local/bin/portreeve" 2>/dev/null | awk '/not found/ { print $1 }' | tr '\n' ' ')
+    if [ -n "$missing" ]; then
+        echo "These system libraries are missing; install them from your distribution: $missing"
+    fi
     case ":$PATH:" in
     *":$HOME/.local/bin:"*) ;;
     *) echo "Add $HOME/.local/bin to your PATH to start it by name." ;;
