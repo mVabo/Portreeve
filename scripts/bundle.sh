@@ -1,8 +1,11 @@
 #!/bin/sh
-# Builds Portreeve.app. Pass --install to also copy it into /Applications.
+# Builds target/Portreeve.app. Pass --install to also copy it into /Applications.
 set -eu
 cd "$(dirname "$0")/.."
-cargo build --release
+# PORTREEVE_BIN names a binary built elsewhere (the release workflow's
+# universal one); otherwise build for this machine.
+bin=${PORTREEVE_BIN:-target/release/portreeve}
+[ -n "${PORTREEVE_BIN:-}" ] || cargo build --release
 
 if [ ! -f assets/icon.icns ]; then
     tmp=$(mktemp -d)
@@ -21,7 +24,7 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 app=target/Portreeve.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp target/release/portreeve "$app/Contents/MacOS/portreeve"
+cp "$bin" "$app/Contents/MacOS/portreeve"
 cp assets/icon.icns "$app/Contents/Resources/icon.icns"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

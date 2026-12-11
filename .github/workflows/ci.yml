@@ -25,3 +25,14 @@ jobs:
       - run: cargo fmt --check
       - run: cargo build --locked
       - run: cargo test --locked
+
+  linux:
+    name: Build and test (Linux)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/linux-deps.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked
+      - run: cargo test --locked

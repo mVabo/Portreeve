@@ -44,3 +44,14 @@ You need Rust 1.100 or newer (`rustup update stable`) and a container engine to 
 
 By contributing you agree that your contribution is licensed under the
 [Apache License 2.0](LICENSE), the same licence as the project.
+
+## Releasing
+
+Set the version in `Cargo.toml`, run `cargo build` so `Cargo.lock` follows, commit, then push a
+tag of the same number:
+
+    git tag v0.2.0 && git push origin v0.2.0
+
+The Release workflow builds the macOS app (universal) and the Linux archives (x86_64 and
+aarch64), and publishes them with their checksums. `scripts/install.sh` always fetches the
+latest release.

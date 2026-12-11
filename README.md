@@ -8,6 +8,16 @@
 
 <br />
 
+```sh
+curl -fsSL https://raw.githubusercontent.com/mVabo/Portreeve/main/scripts/install.sh | sh
+```
+
+<div align="center">
+  macOS and Linux · or download from <a href="https://github.com/mVabo/Portreeve/releases/latest">Releases</a>
+</div>
+
+<br />
+
 <div align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/dashboard.jpg" />
@@ -106,9 +116,22 @@ can be reordered by dragging, or hidden.
 </picture>
 
 
-## Build and run
+## Install
 
-Needs Rust 1.100 or newer (`rustup update stable`).
+The command at the top installs the latest release: `Portreeve.app` into `/Applications` on
+macOS (Apple silicon and Intel), or `~/.local/bin/portreeve` with a menu entry on Linux
+(x86_64 and aarch64). Run it again to update.
+
+You can also take the files from the
+[Releases](https://github.com/mVabo/Portreeve/releases/latest) page. The macOS app is not
+notarised by Apple, so a copy downloaded in a browser has to be allowed once: right-click the
+app and choose Open, or run `xattr -dr com.apple.quarantine /Applications/Portreeve.app`. The
+install command does not need this.
+
+## Build from source
+
+Needs Rust 1.100 or newer (`rustup update stable`). On Debian or Ubuntu, `./scripts/linux-deps.sh`
+installs the system libraries.
 
     cargo run --release              # the app
     cargo run --release -- --probe   # print what each engine reports, no window

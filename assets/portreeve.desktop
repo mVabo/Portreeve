@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Portreeve
+Comment=Container manager for Docker Engine, Moby and Colima
+Exec=portreeve
+Icon=portreeve
+Terminal=false
+Categories=Development;System;

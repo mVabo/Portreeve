@@ -1,0 +1,79 @@
+name: Release
+
+# Push a tag like v0.1.0 to build the downloads and publish a release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    name: macOS (universal)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked --target aarch64-apple-darwin
+      - run: cargo build --release --locked --target x86_64-apple-darwin
+      - name: Bundle Portreeve.app
+        run: |
+          lipo -create -output target/portreeve-universal \
+            target/aarch64-apple-darwin/release/portreeve \
+            target/x86_64-apple-darwin/release/portreeve
+          PORTREEVE_BIN=target/portreeve-universal ./scripts/bundle.sh
+          ditto -c -k --keepParent target/Portreeve.app Portreeve-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: Portreeve-macos.zip
+
+  linux:
+    name: Linux (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/linux-deps.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+      - name: Package
+        run: |
+          dir=portreeve-linux-${{ matrix.arch }}
+          mkdir "$dir"
+          cp target/release/portreeve LICENSE "$dir/"
+          cp assets/logo.png "$dir/portreeve.png"
+          cp assets/portreeve.desktop "$dir/"
+          tar -czf "$dir.tar.gz" "$dir"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: portreeve-linux-${{ matrix.arch }}.tar.gz
+
+  publish:
+    name: Publish release
+    needs: [macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: shasum -a 256 Portreeve-macos.zip portreeve-linux-*.tar.gz > SHA256SUMS
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes \
+            Portreeve-macos.zip portreeve-linux-*.tar.gz SHA256SUMS
