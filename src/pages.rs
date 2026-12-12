@@ -2836,13 +2836,19 @@ impl Portreeve {
                     .pb(px(4.))
                     .text_size(px(12.))
                     .text_color(p.faint)
-                    .child("Remote engines: ssh://user@server uses your SSH keys, like the docker CLI. tcp://server:2375 is unencrypted; for TLS add cert_path to the profile in the config file."),
+                    .child(if cfg!(windows) {
+                        "Remote engines: tcp://server:2375 is unencrypted; for TLS add cert_path to the profile in the config file."
+                    } else {
+                        "Remote engines: ssh://user@server uses your SSH keys, like the docker CLI. tcp://server:2375 is unencrypted; for TLS add cert_path to the profile in the config file."
+                    }),
             )
             .child(self.import_panel(cx))
             .when(
-                cfg.engines.iter().any(|e| {
-                    e.kind == EngineKind::Colima && e.host.is_none() && !e.looks_available()
-                }) || self.install.is_some(),
+                // Colima does not run on Windows, so there is nothing to set up there.
+                !cfg!(windows)
+                    && (cfg.engines.iter().any(|e| {
+                        e.kind == EngineKind::Colima && e.host.is_none() && !e.looks_available()
+                    }) || self.install.is_some()),
                 |d| d.child(self.install_panel(cx)),
             )
             .child(self.setting(
@@ -2887,6 +2893,8 @@ impl Portreeve {
                                         .arg("-t")
                                         .arg(&open_path)
                                         .spawn()
+                                } else if cfg!(windows) {
+                                    std::process::Command::new("notepad").arg(&open_path).spawn()
                                 } else {
                                     std::process::Command::new("xdg-open").arg(&open_path).spawn()
                                 };
@@ -3078,7 +3086,8 @@ impl Portreeve {
         if host.is_empty() {
             return;
         }
-        let remote = !(host.starts_with("unix://") || host.starts_with('/'));
+        let remote =
+            !(host.starts_with("unix://") || host.starts_with("npipe://") || host.starts_with('/'));
         let (kind, base) = if remote {
             // Name a remote after its machine: ssh://deploy@build01:22 → build01.
             let machine = host

@@ -1,3 +1,6 @@
+// A release build is a windowed program on Windows: no console opens beside it.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod activity;
 mod app;
 mod config;
@@ -102,7 +105,21 @@ macro_rules! key {
     };
 }
 
+/// A windowed program starts without a console. Borrow the one of the terminal
+/// it was started from, if any, so that `--probe` and `--import` can print.
+#[cfg(windows)]
+fn attach_console() {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn AttachConsole(process: u32) -> i32;
+    }
+    const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
+    unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+}
+
 fn main() -> anyhow::Result<()> {
+    #[cfg(windows)]
+    attach_console();
     let args: Vec<String> = std::env::args().collect();
     if let Some(dir) = args
         .iter()

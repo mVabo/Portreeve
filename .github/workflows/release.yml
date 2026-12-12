@@ -61,19 +61,38 @@ jobs:
           name: linux-${{ matrix.arch }}
           path: portreeve-linux-${{ matrix.arch }}.tar.gz
 
+  windows:
+    name: Windows (x86_64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+      - name: Package
+        run: |
+          $dir = "portreeve-windows-x86_64"
+          New-Item -ItemType Directory $dir | Out-Null
+          Copy-Item target/release/portreeve.exe, LICENSE $dir
+          Compress-Archive -Path $dir -DestinationPath "$dir.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x86_64
+          path: portreeve-windows-x86_64.zip
+
   publish:
     name: Publish release
-    needs: [macos, linux]
+    needs: [macos, linux, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
-      - run: shasum -a 256 Portreeve-macos.zip portreeve-linux-*.tar.gz > SHA256SUMS
+      - run: shasum -a 256 Portreeve-macos.zip portreeve-linux-*.tar.gz portreeve-windows-*.zip > SHA256SUMS
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes \
-            Portreeve-macos.zip portreeve-linux-*.tar.gz SHA256SUMS
+            Portreeve-macos.zip portreeve-linux-*.tar.gz portreeve-windows-*.zip SHA256SUMS

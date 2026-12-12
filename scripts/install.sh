@@ -63,7 +63,7 @@ Linux)
     esac
     ;;
 *)
-    echo "Portreeve has downloads for macOS and Linux only." >&2
+    echo "This script installs on macOS and Linux. On Windows, run scripts/install.ps1 in PowerShell." >&2
     exit 1
     ;;
 esac

@@ -5354,6 +5354,7 @@ dependencies = [
  "async-channel",
  "bollard",
  "dirs 7.0.0",
+ "embed-resource",
  "futures-util",
  "gpui-kit",
  "serde",

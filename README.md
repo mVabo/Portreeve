@@ -13,8 +13,12 @@
 curl -fsSL https://raw.githubusercontent.com/mVabo/Portreeve/main/scripts/install.sh | sh
 ```
 
+```powershell
+irm https://raw.githubusercontent.com/mVabo/Portreeve/main/scripts/install.ps1 | iex
+```
+
 <div align="center">
-  macOS and Linux · or download from <a href="https://github.com/mVabo/Portreeve/releases/latest">Releases</a>
+  macOS and Linux · Windows (PowerShell) · or download from <a href="https://github.com/mVabo/Portreeve/releases/latest">Releases</a>
 </div>
 
 <br />
@@ -31,8 +35,8 @@ Portreeve is written in Rust with [GPUI](https://www.gpui.rs), so it opens insta
 light. It talks to Docker Engine, Moby (Rancher Desktop), Colima and remote engines over the
 Docker Engine API, and can run several of them side by side.
 
-Developed and tested on macOS. Linux support is written but has not been tried on a real
-machine yet; reports are welcome.
+Developed and tested on macOS. Linux and Windows support is written but has not been tried on
+a real machine yet; reports are welcome.
 
 The pictures here follow your GitHub theme, and all show a
 [demo engine](#trying-it-without-your-own-containers) with made-up projects.
@@ -124,16 +128,21 @@ macOS (Apple silicon and Intel), or `~/.local/bin/portreeve` with a menu entry o
 (x86_64 and aarch64). Run it again to update. On Linux it needs a desktop with Vulkan, and
 the installer lists any system library that is missing (usually `libxkbcommon-x11`).
 
+On Windows (x86_64), the PowerShell command puts `portreeve.exe` in
+`%LOCALAPPDATA%\Programs\Portreeve` and adds it to the Start menu.
+
 You can also take the files from the
 [Releases](https://github.com/mVabo/Portreeve/releases/latest) page. The macOS app is not
 notarised by Apple, so a copy downloaded in a browser has to be allowed once: right-click the
 app and choose Open, or run `xattr -dr com.apple.quarantine /Applications/Portreeve.app`. The
-install command does not need this.
+install command does not need this. The Windows program is not signed either, so a copy
+downloaded in a browser shows a SmartScreen warning: choose More info, then Run anyway.
 
 ## Build from source
 
 Needs Rust 1.100 or newer (`rustup update stable`). On Debian or Ubuntu, `./scripts/linux-deps.sh`
-installs the system libraries.
+installs the system libraries. On Windows it needs the Visual Studio Build Tools with the
+Windows SDK.
 
     cargo run --release              # the app
     cargo run --release -- --probe   # print what each engine reports, no window
@@ -161,6 +170,10 @@ the bottom of the sidebar, or add more in Settings → Engines or the config fil
 
 Remote engines are never used as an automatic fallback.
 
+**Windows.** Docker Desktop and Rancher Desktop both serve the named pipe
+`npipe:////./pipe/docker_engine`, which the "Docker Engine" profile finds on its own. Colima
+does not run on Windows, and remote engines can be reached over `tcp://` but not yet `ssh://`.
+
 **Colima.** If it is not installed, Settings → Engines offers to set it up. On macOS, and on
 Linux with Homebrew, that runs `brew install colima` (plus the `docker` CLI if missing). On
 Linux without Homebrew it downloads the Colima and Lima release binaries into `~/.local`; QEMU
@@ -175,12 +188,13 @@ source, and containers arrive stopped. The same is available without a window:
 
 ## Configuration
 
-`~/.config/portreeve/config.toml`, or the file named by `$PORTREEVE_CONFIG`. The Settings page
+`~/.config/portreeve/config.toml` (`%APPDATA%\portreeve\config.toml` on Windows), or the file
+named by `$PORTREEVE_CONFIG`. The Settings page
 edits it; the file itself holds a few extra options, such as the mono font and log buffer size.
 
 ## Shortcuts
 
-Cmd on macOS, Ctrl on Linux.
+Cmd on macOS, Ctrl on Linux and Windows.
 
 | Keys | Action |
 | --- | --- |

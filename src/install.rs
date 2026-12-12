@@ -4,6 +4,7 @@
 //! Linux: through Homebrew when present; otherwise the official release
 //! binaries of Colima and Lima are placed in `~/.local`, with no root needed.
 //! QEMU, which Colima needs on Linux, must come from the distribution.
+//! Windows: Colima does not run there, and the app does not offer any of this.
 
 use anyhow::{Result, bail};
 use std::path::PathBuf;
@@ -268,6 +269,7 @@ pub async fn run(plan: Plan, out: async_channel::Sender<String>) -> Result<()> {
 mod tests {
     use super::*;
 
+    #[cfg(unix)]
     #[test]
     fn binaries_script_is_valid_shell() {
         let script = binaries_script();

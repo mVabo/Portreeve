@@ -1458,12 +1458,13 @@ impl Portreeve {
                     .child(layer_chip("volumes", "Volumes", show_volumes, cx))
                     .child(layer_chip("networks", "Networks", show_networks, cx))
                     .child(div().flex_1())
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(p.faint)
-                            .child("Drag to arrange · click to trace · ⌘-scroll to zoom"),
-                    )
+                    .child(div().text_size(px(12.)).text_color(p.faint).child(
+                        if cfg!(target_os = "macos") {
+                            "Drag to arrange · click to trace · ⌘-scroll to zoom"
+                        } else {
+                            "Drag to arrange · click to trace · Ctrl-scroll to zoom"
+                        },
+                    ))
                     .child({
                         let nudge = |id: &'static str, sign: &'static str, by: f32| {
                             h_flex()

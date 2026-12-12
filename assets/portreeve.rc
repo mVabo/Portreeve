@@ -1,0 +1,2 @@
+// Resources of the Windows executable. GPUI takes the window icon from number 1.
+1 ICON "icon.ico"

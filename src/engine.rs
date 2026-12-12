@@ -71,6 +71,37 @@ fn unix(path: PathBuf) -> String {
     format!("unix://{}", path.display())
 }
 
+/// On Windows engines listen on named pipes instead of sockets.
+fn pipe(name: &str) -> String {
+    format!("npipe:////./pipe/{name}")
+}
+
+/// Whether a named pipe is there. Pipes are listed rather than asked for by
+/// name, because looking one up opens a connection to it.
+fn pipe_exists(path: &str) -> bool {
+    if !cfg!(windows) {
+        return false;
+    }
+    let name = path.rsplit(['/', '\\']).next().unwrap_or_default();
+    match std::fs::read_dir(r"\\.\pipe\") {
+        Ok(pipes) => pipes
+            .flatten()
+            .any(|p| p.file_name().to_string_lossy().eq_ignore_ascii_case(name)),
+        // The list could not be read; let the connection attempt decide.
+        Err(_) => true,
+    }
+}
+
+/// Whether the socket or pipe of a local endpoint is there, without
+/// connecting. `None` for endpoints on the network, which cannot be told.
+fn present(endpoint: &str) -> Option<bool> {
+    if let Some(path) = endpoint.strip_prefix("unix://") {
+        Some(std::path::Path::new(path).exists())
+    } else {
+        endpoint.strip_prefix("npipe://").map(pipe_exists)
+    }
+}
+
 impl EngineProfile {
     /// Endpoints to try, in order.
     pub fn candidates(&self) -> Vec<String> {
@@ -86,13 +117,20 @@ impl EngineProfile {
                         out.push(host);
                     }
                 }
-                out.push("unix:///var/run/docker.sock".to_string());
-                out.push(unix(h.join(".docker/run/docker.sock")));
-                out.push(unix(h.join(".docker/desktop/docker.sock")));
-                out.push(unix(h.join(".orbstack/run/docker.sock")));
+                if cfg!(windows) {
+                    out.push(pipe("docker_engine"));
+                    out.push(pipe("dockerDesktopLinuxEngine"));
+                } else {
+                    out.push("unix:///var/run/docker.sock".to_string());
+                    out.push(unix(h.join(".docker/run/docker.sock")));
+                    out.push(unix(h.join(".docker/desktop/docker.sock")));
+                    out.push(unix(h.join(".orbstack/run/docker.sock")));
+                }
             }
             // A remote engine is only ever its configured host.
             EngineKind::Remote => {}
+            // Colima does not run on Windows.
+            EngineKind::Colima if cfg!(windows) => {}
             EngineKind::Colima => {
                 out.push(unix(h.join(".colima/default/docker.sock")));
                 // On Linux, Colima follows XDG_CONFIG_HOME when it is set.
@@ -111,6 +149,8 @@ impl EngineProfile {
                     out.extend(extra);
                 }
             }
+            // Rancher Desktop on Windows serves the same pipe as Docker Desktop.
+            EngineKind::Moby if cfg!(windows) => out.push(pipe("docker_engine")),
             EngineKind::Moby => {
                 out.push(unix(h.join(".rd/docker.sock")));
                 if let Ok(dir) = std::env::var("XDG_RUNTIME_DIR") {
@@ -128,12 +168,7 @@ impl EngineProfile {
 
     /// Whether any candidate endpoint looks present, without connecting.
     pub fn looks_available(&self) -> bool {
-        self.candidates()
-            .iter()
-            .any(|c| match c.strip_prefix("unix://") {
-                Some(path) => std::path::Path::new(path).exists(),
-                None => true,
-            })
+        self.candidates().iter().any(|c| present(c).unwrap_or(true))
     }
 }
 
@@ -162,16 +197,36 @@ pub struct Connection {
     pub info: Arc<EngineInfo>,
 }
 
+/// A local engine: a Unix socket, or a named pipe on Windows.
+fn open_local(endpoint: &str) -> Result<Docker> {
+    let v = bollard::API_DEFAULT_VERSION;
+    #[cfg(unix)]
+    return Ok(Docker::connect_with_unix(endpoint, 30, v)?);
+    #[cfg(windows)]
+    return Ok(Docker::connect_with_named_pipe(endpoint, 30, v)?);
+}
+
 fn open(endpoint: &str, cert_path: Option<&str>) -> Result<Docker> {
     let v = bollard::API_DEFAULT_VERSION;
     if let Some(path) = endpoint.strip_prefix("unix://") {
+        if cfg!(windows) {
+            bail!("{endpoint} is a Unix socket (use npipe:// or tcp:// on Windows)");
+        }
         if !std::path::Path::new(path).exists() {
             bail!("no socket at {path}");
         }
-        Ok(Docker::connect_with_unix(path, 30, v)?)
+        open_local(path)
+    } else if endpoint.starts_with("npipe://") {
+        if !cfg!(windows) {
+            bail!("{endpoint} is a named pipe, which only Windows has");
+        }
+        open_local(endpoint)
     } else if endpoint.starts_with("ssh://") {
         // Uses the system ssh, so keys, agent and ~/.ssh/config apply as usual.
-        Ok(Docker::connect_with_ssh(endpoint, 30, v, None)?)
+        #[cfg(unix)]
+        return Ok(Docker::connect_with_ssh(endpoint, 30, v, None)?);
+        #[cfg(not(unix))]
+        bail!("engines over SSH are not supported on Windows yet (use tcp://)");
     } else if endpoint.starts_with("tcp://")
         || endpoint.starts_with("http://")
         || endpoint.starts_with("https://")
@@ -193,8 +248,10 @@ fn open(endpoint: &str, cert_path: Option<&str>) -> Result<Docker> {
             }
             None => Ok(Docker::connect_with_http(endpoint, 30, v)?),
         }
-    } else if endpoint.starts_with('/') {
-        Ok(Docker::connect_with_unix(endpoint, 30, v)?)
+    } else if endpoint.starts_with('/') && cfg!(unix) {
+        open_local(endpoint)
+    } else if cfg!(windows) {
+        bail!("unsupported endpoint {endpoint} (use npipe:// or tcp://)")
     } else {
         bail!("unsupported endpoint {endpoint} (use unix://, ssh:// or tcp://)")
     }
@@ -202,6 +259,9 @@ fn open(endpoint: &str, cert_path: Option<&str>) -> Result<Docker> {
 
 pub async fn connect(profile: EngineProfile) -> Result<Connection> {
     let candidates = profile.candidates();
+    if cfg!(windows) && profile.kind == EngineKind::Colima && candidates.is_empty() {
+        bail!("Colima does not run on Windows");
+    }
     if !profile.looks_available() {
         bail!(
             "not running (no socket in {} known location{})",
@@ -211,21 +271,20 @@ pub async fn connect(profile: EngineProfile) -> Result<Connection> {
     }
     let mut last = anyhow!("no endpoints configured for {}", profile.name);
     for endpoint in candidates {
-        if endpoint
-            .strip_prefix("unix://")
-            .is_some_and(|p| !std::path::Path::new(p).exists())
-        {
+        if present(&endpoint) == Some(false) {
             continue;
         }
         let attempt = async {
             let docker = open(&endpoint, profile.cert_path.as_deref())?;
             let docker = tokio::time::timeout(
                 // Remote links need longer than a local socket.
-                Duration::from_secs(if endpoint.starts_with("unix://") {
-                    4
-                } else {
-                    20
-                }),
+                Duration::from_secs(
+                    if endpoint.starts_with("unix://") || endpoint.starts_with("npipe://") {
+                        4
+                    } else {
+                        20
+                    },
+                ),
                 docker.negotiate_version(),
             )
             .await
@@ -1234,6 +1293,19 @@ pub fn watch_logs(
 #[cfg(test)]
 mod tests {
     use super::{Wait, dependency_order, parse_depends_on};
+
+    #[cfg(windows)]
+    #[test]
+    fn finds_named_pipes() {
+        // Windows always has pipes of its own.
+        let first = std::fs::read_dir(r"\\.\pipe\")
+            .ok()
+            .and_then(|mut pipes| pipes.next()?.ok())
+            .expect("pipes can be listed");
+        let name = first.file_name().to_string_lossy().into_owned();
+        assert!(super::pipe_exists(&format!("//./pipe/{name}")));
+        assert!(!super::pipe_exists("//./pipe/portreeve-no-such-pipe"));
+    }
 
     #[test]
     fn reads_compose_dependencies() {

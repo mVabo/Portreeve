@@ -369,7 +369,11 @@ impl Portreeve {
         let pull_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("Pull image, e.g. nginx:alpine"));
         let host_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("unix:///path/docker.sock or tcp://host:2375")
+            InputState::new(window, cx).placeholder(if cfg!(windows) {
+                "npipe:////./pipe/name or tcp://host:2375"
+            } else {
+                "unix:///path/docker.sock or tcp://host:2375"
+            })
         });
 
         let mut subs = vec![

@@ -98,6 +98,11 @@ pub fn empty_state(p: &Pal, name: IconName, title: &str, hint: &str) -> Div {
 
 /// Empty area that moves the window, standing in for the hidden title bar.
 fn drag_region() -> Div {
+    if cfg!(windows) {
+        // Windows moves, snaps and maximises the window itself once told
+        // that this is its caption.
+        return div().window_control_area(WindowControlArea::Drag);
+    }
     div().on_mouse_down(MouseButton::Left, |ev, window, _| {
         if ev.click_count == 2 {
             window.titlebar_double_click();
@@ -105,6 +110,54 @@ fn drag_region() -> Div {
             window.start_window_move();
         }
     })
+}
+
+/// Minimise, maximise and close. With the title bar hidden, Windows leaves
+/// drawing these to the app and handles the clicks itself.
+fn window_buttons(p: &Pal, maximized: bool) -> Div {
+    let (muted, hover) = (p.muted, p.hover);
+    let button = |id: &'static str, name: IconName, area: WindowControlArea| {
+        let close = area == WindowControlArea::Close;
+        div()
+            .id(id)
+            .w(px(46.))
+            .h_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_color(muted)
+            .hover(move |s| {
+                if close {
+                    s.bg(rgb(0xe81123)).text_color(rgb(0xffffff))
+                } else {
+                    s.bg(hover)
+                }
+            })
+            .window_control_area(area)
+            .child(Icon::new(name).size(px(14.)))
+    };
+    h_flex()
+        .h_full()
+        .flex_none()
+        .child(button(
+            "window-minimize",
+            IconName::WindowMinimize,
+            WindowControlArea::Min,
+        ))
+        .child(button(
+            "window-maximize",
+            if maximized {
+                IconName::WindowRestore
+            } else {
+                IconName::WindowMaximize
+            },
+            WindowControlArea::Max,
+        ))
+        .child(button(
+            "window-close",
+            IconName::WindowClose,
+            WindowControlArea::Close,
+        ))
 }
 
 impl Portreeve {
@@ -383,7 +436,7 @@ impl Portreeve {
             )
     }
 
-    fn top_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn top_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = self.pal;
         let collapsed = self.cfg.appearance.sidebar_collapsed;
         let detail_name = self.detail.as_ref().map(|d| {
@@ -472,9 +525,21 @@ impl Portreeve {
                 )
             })
             .child(
-                icon_button("refresh", IconName::RefreshCw, "Refresh (⌘R)")
-                    .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
+                icon_button(
+                    "refresh",
+                    IconName::RefreshCw,
+                    if cfg!(target_os = "macos") {
+                        "Refresh (⌘R)"
+                    } else {
+                        "Refresh (Ctrl+R)"
+                    },
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
             )
+            .when(cfg!(windows), |d| {
+                d.pr(px(0.))
+                    .child(window_buttons(&p, window.is_maximized()))
+            })
     }
 
     fn connecting_screen(&self, name: &str) -> Div {
@@ -543,14 +608,17 @@ impl Portreeve {
                         .child(Button::new("retry").primary().label("Try again").on_click(
                             cx.listener(|this, _, window, cx| this.connect(None, true, window, cx)),
                         ))
-                        .child(
-                            Button::new("install-docker-failed")
-                                .label("Set up Colima")
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.go(Page::Settings, window, cx);
-                                    this.request_install(window, cx);
-                                })),
-                        )
+                        // Colima does not run on Windows.
+                        .when(!cfg!(windows), |d| {
+                            d.child(
+                                Button::new("install-docker-failed")
+                                    .label("Set up Colima")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.go(Page::Settings, window, cx);
+                                        this.request_install(window, cx);
+                                    })),
+                            )
+                        })
                         .child(
                             Button::new("to-settings")
                                 .label("Engine settings")
@@ -643,7 +711,7 @@ impl Render for Portreeve {
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .child(self.top_bar(cx))
+                    .child(self.top_bar(window, cx))
                     .child(body),
             )
     }

@@ -52,6 +52,6 @@ tag of the same number:
 
     git tag v0.2.0 && git push origin v0.2.0
 
-The Release workflow builds the macOS app (universal) and the Linux archives (x86_64 and
-aarch64), and publishes them with their checksums. `scripts/install.sh` always fetches the
-latest release.
+The Release workflow builds the macOS app (universal), the Linux archives (x86_64 and
+aarch64) and the Windows archive (x86_64), and publishes them with their checksums.
+`scripts/install.sh` and `scripts/install.ps1` always fetch the latest release.

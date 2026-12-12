@@ -1,5 +1,6 @@
 //! User configuration, stored as TOML in `~/.config/portreeve/config.toml`
-//! (override the location with the `PORTREEVE_CONFIG` environment variable).
+//! (`%APPDATA%\portreeve\config.toml` on Windows). Override the location with
+//! the `PORTREEVE_CONFIG` environment variable.
 
 use crate::engine::{EngineKind, EngineProfile};
 use serde::{Deserialize, Serialize};
@@ -148,7 +149,13 @@ impl Default for Config {
 impl Default for General {
     fn default() -> Self {
         Self {
-            default_engine: "Colima".into(),
+            // Colima does not run on Windows.
+            default_engine: if cfg!(windows) {
+                "Docker Engine"
+            } else {
+                "Colima"
+            }
+            .into(),
             auto_fallback: true,
             refresh_interval_ms: 5000,
             confirm_destructive: true,
@@ -170,7 +177,7 @@ impl Default for Appearance {
             glass_strength: 50,
             compact: false,
             sidebar_collapsed: false,
-            mono_font: "Menlo".into(),
+            mono_font: if cfg!(windows) { "Consolas" } else { "Menlo" }.into(),
         }
     }
 }
@@ -187,6 +194,16 @@ impl Default for Logs {
 }
 
 pub fn default_engines() -> Vec<EngineProfile> {
+    if cfg!(windows) {
+        // Docker Desktop and Rancher Desktop serve the same named pipe there,
+        // so one profile covers both.
+        return vec![EngineProfile {
+            name: "Docker Engine".into(),
+            kind: EngineKind::Docker,
+            host: None,
+            cert_path: None,
+        }];
+    }
     vec![
         EngineProfile {
             name: "Colima".into(),
@@ -224,9 +241,12 @@ impl Config {
         if let Some(p) = std::env::var_os("PORTREEVE_CONFIG") {
             return PathBuf::from(p);
         }
-        dirs::home_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join(".config")
+        let dir = if cfg!(windows) {
+            dirs::config_dir()
+        } else {
+            dirs::home_dir().map(|home| home.join(".config"))
+        };
+        dir.unwrap_or_else(|| PathBuf::from("."))
             .join("portreeve")
             .join("config.toml")
     }
@@ -259,7 +279,7 @@ impl Config {
             self.engines = default_engines();
         }
         // Configs written before Colima became its own engine lack the profile.
-        if !self.engines.iter().any(|e| e.kind == EngineKind::Colima) {
+        if !cfg!(windows) && !self.engines.iter().any(|e| e.kind == EngineKind::Colima) {
             self.engines.push(EngineProfile {
                 name: "Colima".into(),
                 kind: EngineKind::Colima,
@@ -277,10 +297,18 @@ impl Config {
             std::fs::create_dir_all(dir)?;
         }
         let body = toml::to_string_pretty(self)?;
+        let (remote, local) = if cfg!(windows) {
+            ("tcp://server:2376", "npipe:////./pipe/name")
+        } else {
+            (
+                "ssh://user@server or tcp://server:2376",
+                "unix:///path/to.sock",
+            )
+        };
         let text = format!(
             "# Portreeve configuration. Edited by the app's Settings page; safe to edit by hand.\n\
-             # Engine kinds: \"docker\" (Docker Engine, the default), \"moby\", \"colima\" or \"remote\" (host = ssh://user@server or tcp://server:2376, optional cert_path).\n\
-             # Set `host` on an engine (unix:///path/to.sock or tcp://host:2375) to skip auto-discovery.\n\n{body}"
+             # Engine kinds: \"docker\" (Docker Engine, the default), \"moby\", \"colima\" or \"remote\" (host = {remote}, optional cert_path).\n\
+             # Set `host` on an engine ({local} or tcp://host:2375) to skip auto-discovery.\n\n{body}"
         );
         std::fs::write(path, text)?;
         Ok(())
