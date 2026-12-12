@@ -364,6 +364,14 @@ impl Portreeve {
                                 this.open_files(window, cx);
                                 this.browse("/etc/nginx".into(), cx);
                             }
+                            ("palette", _) => {
+                                this.toggle_palette(window, cx);
+                                if let Some(palette) = this.palette.clone() {
+                                    palette.update(cx, |state, cx| {
+                                        state.set_query("web", window, cx)
+                                    });
+                                }
+                            }
                             ("volumes", _) => this.go(Page::Volumes, window, cx),
                             ("images", _) => this.go(Page::Images, window, cx),
                             ("containers", _) => {}

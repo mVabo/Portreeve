@@ -11,6 +11,7 @@ mod install;
 mod migrate;
 mod notify;
 mod pages;
+mod palette;
 mod project;
 mod shell;
 mod shots;
@@ -181,11 +182,12 @@ fn main() -> anyhow::Result<()> {
                 KeyBinding::new(key!("f"), FocusSearch, None),
                 KeyBinding::new(key!("["), Back, None),
                 KeyBinding::new(key!("q"), Quit, None),
+                KeyBinding::new(key!("k"), OpenPalette, None),
             ]);
             // Where Control is the shortcut key, a shell needs these for itself.
             #[cfg(not(target_os = "macos"))]
             cx.bind_keys(
-                ["ctrl-r", "ctrl-f", "ctrl-[", "ctrl-q"]
+                ["ctrl-r", "ctrl-f", "ctrl-[", "ctrl-q", "ctrl-k"]
                     .map(|key| KeyBinding::new(key, NoAction {}, Some("Terminal"))),
             );
             cx.on_action(|_: &Quit, cx| cx.quit());

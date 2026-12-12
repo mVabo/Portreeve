@@ -713,6 +713,7 @@ impl Render for Portreeve {
             .key_context("Portreeve")
             .track_focus(&self.focus)
             .size_full()
+            .relative()
             .flex()
             // In glass mode the window root already paints the one tint layer.
             .when(!p.glass, |d| d.bg(p.bg))
@@ -735,6 +736,9 @@ impl Render for Portreeve {
             .on_action(cx.listener(|this, _: &FocusSearch, window, cx| {
                 this.search.read(cx).focus_handle(cx).focus(window, cx);
             }))
+            .on_action(
+                cx.listener(|this, _: &OpenPalette, window, cx| this.toggle_palette(window, cx)),
+            )
             .on_action(cx.listener(|this, _: &Back, window, cx| {
                 if this.form.is_some() {
                     this.close_form(window, cx);
@@ -752,5 +756,6 @@ impl Render for Portreeve {
                     .child(self.top_bar(window, cx))
                     .child(body),
             )
+            .children(self.palette_overlay(cx))
     }
 }

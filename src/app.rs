@@ -33,6 +33,7 @@ gpui_kit::actions!(
         Refresh,
         FocusSearch,
         Back,
+        OpenPalette,
         Quit
     ]
 );
@@ -338,6 +339,8 @@ pub struct Portreeve {
     pub detail: Option<Detail>,
     /// The run or edit form, when it is open; it takes the place of the page.
     pub form: Option<crate::form::ContainerForm>,
+    /// The command palette, while it is open.
+    pub palette: Option<Entity<gpui_kit::component::command::CommandState>>,
     /// A project's logs, when they are open.
     pub plogs: Option<crate::project::ProjectLogs>,
     /// A compose file being brought up or down.
@@ -488,6 +491,7 @@ impl Portreeve {
             list_scroll: UniformListScrollHandle::new(),
             detail: None,
             form: None,
+            palette: None,
             plogs: None,
             compose: None,
             topo_focus: None,
