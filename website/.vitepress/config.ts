@@ -4,7 +4,7 @@ import { defineConfig } from 'vitepress'
 import { compareVersions } from './versions'
 
 const repo = 'https://github.com/mVabo/Portreeve'
-const base = '/Portreeve/'
+const base = '/'
 
 // One sidebar entry per file in releases/, newest first. The releases index
 // page is built from the same files by releases/releases.data.ts.

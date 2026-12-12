@@ -10,9 +10,11 @@
     "dev": "vitepress dev",
     "prebuild": "npm run assets",
     "build": "vitepress build",
-    "preview": "vitepress preview"
+    "preview": "vitepress preview",
+    "deploy": "npm run build && cf deploy .vitepress/dist"
   },
   "devDependencies": {
+    "cf": "^1.1.0",
     "vitepress": "^1.6.4"
   }
 }

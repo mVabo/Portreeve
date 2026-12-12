@@ -5,3 +5,9 @@ node_modules
 # Copied from the repository by scripts/copy-assets.mjs
 public/logo.png
 public/screenshots
+
+# Written by the Cloudflare CLI
+.cloudflare/
+.wrangler/
+.env*
+.dev.vars*
