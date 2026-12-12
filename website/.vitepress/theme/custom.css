@@ -1,0 +1,132 @@
+/* Portreeve's default accent, #f97316, on top of the default theme.
+ *
+ * brand-1 is used for text and links, so it is a darker orange on the light
+ * theme and a lighter one on the dark theme to stay readable. brand-3 is the
+ * solid colour of buttons and is the accent itself in both themes. */
+:root {
+  --portreeve-accent: #f97316;
+
+  --vp-c-brand-1: #c2410c;
+  --vp-c-brand-2: #ea580c;
+  --vp-c-brand-3: var(--portreeve-accent);
+  --vp-c-brand-soft: rgba(249, 115, 22, 0.14);
+
+  --vp-button-brand-text: #1f1206;
+  --vp-button-brand-bg: var(--portreeve-accent);
+  --vp-button-brand-hover-text: #1f1206;
+  --vp-button-brand-hover-bg: #fb923c;
+  --vp-button-brand-active-text: #1f1206;
+  --vp-button-brand-active-bg: #ea580c;
+
+  --vp-home-hero-name-color: var(--portreeve-accent);
+}
+
+.dark {
+  --vp-c-brand-1: #fb923c;
+  --vp-c-brand-2: #fdba74;
+  --vp-c-brand-3: var(--portreeve-accent);
+  --vp-c-brand-soft: rgba(249, 115, 22, 0.16);
+}
+
+/* Screenshots that follow the site theme (components/Screenshot.vue). */
+.dark .only-light,
+html:not(.dark) .only-dark {
+  display: none;
+}
+
+.screenshot {
+  margin: 24px 0;
+}
+
+.screenshot img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+}
+
+.screenshot figcaption {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--vp-c-text-2);
+}
+
+.shots {
+  display: grid;
+  gap: 0 24px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 768px) {
+  .shots.two {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .shots.three {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Home page: the text below the hero. */
+.home-page .vp-doc h2 {
+  margin-top: 64px;
+}
+
+.home-page .vp-doc p {
+  max-width: 760px;
+}
+
+/* Wide enough to show the install commands without scrolling. */
+@media (min-width: 640px) {
+  .home-page .vp-doc div[class*='language-'] {
+    max-width: 880px;
+  }
+}
+
+.home-page .vp-doc .origin {
+  margin-top: 48px;
+  color: var(--vp-c-text-2);
+}
+
+/* Releases. */
+.vp-doc .release-list {
+  list-style: none;
+  margin: 32px 0 0;
+  padding: 0;
+}
+
+.vp-doc .release-list li {
+  margin: 0;
+  padding: 24px 0;
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+.release-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.vp-doc .release-version {
+  font-size: 20px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.release-heading time,
+.release-meta time {
+  color: var(--vp-c-text-2);
+}
+
+.vp-doc .release-list p {
+  margin: 8px 0 0;
+}
+
+.release-links,
+.release-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 14px;
+}

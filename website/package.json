@@ -1,0 +1,18 @@
+{
+  "name": "portreeve-website",
+  "private": true,
+  "type": "module",
+  "description": "The Portreeve website and documentation",
+  "license": "Apache-2.0",
+  "scripts": {
+    "assets": "node scripts/copy-assets.mjs",
+    "predev": "npm run assets",
+    "dev": "vitepress dev",
+    "prebuild": "npm run assets",
+    "build": "vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.4"
+  }
+}
