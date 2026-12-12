@@ -2,6 +2,7 @@
   <img src="assets/logo.png" alt="Portreeve logo" width="128" />
   <h1>Portreeve</h1>
   <p>A fast, native container manager for Docker Engine, Moby and Colima.</p>
+  <p><em>A portreeve was the official who ran a medieval English port town, keeping watch over everything that came and went. This one does the same for your containers.</em></p>
   <a href="https://github.com/mVabo/Portreeve/actions/workflows/ci.yml"><img src="https://github.com/mVabo/Portreeve/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache 2.0" /></a>
 </div>
