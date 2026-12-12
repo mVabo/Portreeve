@@ -2917,6 +2917,55 @@ impl Portreeve {
                 ),
             ));
 
+        let update_note = self
+            .update_note
+            .clone()
+            .unwrap_or_else(|| format!("You have version {}.", crate::update::CURRENT).into());
+        let updates = section("Updates")
+            .child(self.setting(
+                "Look for new versions",
+                "Asks GitHub once a day whether there is a newer Portreeve. Nothing about this machine is sent.",
+                Switch::new("u-check")
+                    .checked(cfg.updates.check)
+                    .on_click(cx.listener(|this, on: &bool, window, cx| {
+                        let on = *on;
+                        this.set_cfg(|c| c.updates.check = on, window, cx);
+                        this.watch_for_updates(window, cx);
+                    })),
+            ))
+            .child(
+                h_flex()
+                    .py(px(8.))
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_color(p.muted)
+                            .child(update_note),
+                    )
+                    .when_some(self.update.clone(), |d, release| {
+                        d.child(
+                            Button::new("u-open")
+                                .small()
+                                .primary()
+                                .label("See what is new")
+                                .on_click(cx.listener(move |_, _, _, cx| {
+                                    cx.open_url(&release.url)
+                                })),
+                        )
+                    })
+                    .child(
+                        Button::new("u-now")
+                            .small()
+                            .label("Check now")
+                            .loading(self.update_checking)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.check_for_update(true, window, cx)
+                            })),
+                    ),
+            );
+
         let logs = section("Logs")
             .child(self.setting(
                 "History",
@@ -3171,6 +3220,7 @@ impl Portreeve {
                 .child(behaviour)
                 .child(logs)
                 .child(notifications)
+                .child(updates)
                 .child(file),
         )
     }

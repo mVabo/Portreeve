@@ -370,8 +370,14 @@ pub struct Portreeve {
     pub import: Option<Install>,
     /// Sorts the engine's events into the troubles worth a notification.
     tracker: crate::notify::Tracker,
+    /// A newer release, once one has been found.
+    pub update: Option<crate::update::Release>,
+    /// What the last look for a newer release came to, for the settings page.
+    pub update_note: Option<SharedString>,
+    pub update_checking: bool,
 
     _incidents: Option<Task<()>>,
+    _update: Option<Task<()>>,
     _events: Option<(StreamHandle, Task<()>)>,
     _poll: Option<Task<()>>,
     _stats_task: Task<()>,
@@ -497,7 +503,11 @@ impl Portreeve {
             install: None,
             import: None,
             tracker: Default::default(),
+            update: None,
+            update_note: None,
+            update_checking: false,
             _incidents: None,
+            _update: None,
             _events: None,
             _poll: None,
             _stats_task: stats_task,
@@ -505,6 +515,7 @@ impl Portreeve {
         };
         this.apply_theme(window, cx);
         this.start_poll(window, cx);
+        this.watch_for_updates(window, cx);
         this.connect(None, true, window, cx);
         this.focus.focus(window, cx);
         this
@@ -813,6 +824,79 @@ impl Portreeve {
                 actions: Vec::new(),
             });
         }
+    }
+
+    /// Looks for a newer release now, and once a day from then on.
+    pub fn watch_for_updates(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self._update = None;
+        if !self.cfg.updates.check || crate::shots::DIR.get().is_some() {
+            return;
+        }
+        self._update = Some(cx.spawn_in(window, async move |this, cx| {
+            // Not in the way of starting up.
+            cx.background_executor().timer(Duration::from_secs(8)).await;
+            loop {
+                if this
+                    .update_in(cx, |this, window, cx| {
+                        this.check_for_update(false, window, cx)
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+                cx.background_executor()
+                    .timer(Duration::from_secs(24 * 60 * 60))
+                    .await;
+            }
+        }));
+    }
+
+    /// Asks whether there is a newer release. `asked` is when the user pressed
+    /// the button, and so wants to hear the answer either way.
+    pub fn check_for_update(&mut self, asked: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.update_checking {
+            return;
+        }
+        self.update_checking = true;
+        cx.notify();
+        cx.spawn_in(window, async move |this, cx| {
+            let result = io(crate::update::check()).await;
+            this.update_in(cx, |this, window, cx| {
+                this.update_checking = false;
+                match result {
+                    Ok(Some(release)) => {
+                        let first = this.update.as_ref() != Some(&release);
+                        this.update_note =
+                            Some(format!("Version {} is out.", release.version).into());
+                        if first {
+                            let url = release.url.clone();
+                            window.push_notification(
+                                Notification::info(format!(
+                                    "Portreeve {} is out. Click to see what is new.",
+                                    release.version
+                                ))
+                                .on_click(move |_, _, cx| cx.open_url(&url)),
+                                cx,
+                            );
+                        }
+                        this.update = Some(release);
+                    }
+                    Ok(None) => {
+                        this.update = None;
+                        this.update_note = Some(
+                            format!("{} is the latest version.", crate::update::CURRENT).into(),
+                        );
+                    }
+                    Err(err) if asked => {
+                        this.update_note = Some(format!("Could not check: {err:#}").into());
+                    }
+                    Err(_) => {}
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn start_poll(&mut self, window: &mut Window, cx: &mut Context<Self>) {

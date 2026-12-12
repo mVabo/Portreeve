@@ -15,6 +15,7 @@ pub struct Config {
     pub dashboard: Dashboard,
     pub topology: Topology,
     pub notifications: Notifications,
+    pub updates: Updates,
     /// Engine profiles. The one named by `general.default_engine` is tried first.
     #[serde(rename = "engine")]
     pub engines: Vec<EngineProfile>,
@@ -98,6 +99,19 @@ impl Default for Notifications {
     }
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Updates {
+    /// Ask GitHub once a day whether there is a newer Portreeve.
+    pub check: bool,
+}
+
+impl Default for Updates {
+    fn default() -> Self {
+        Self { check: true }
+    }
+}
+
 /// Dashboard sections, by key and title, in their default order.
 pub const WIDGETS: &[(&str, &str)] = &[
     ("counts", "Overview"),
@@ -168,6 +182,7 @@ impl Default for Config {
             dashboard: Dashboard::default(),
             topology: Topology::default(),
             notifications: Notifications::default(),
+            updates: Updates::default(),
             engines: default_engines(),
         }
     }

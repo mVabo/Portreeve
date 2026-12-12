@@ -17,6 +17,7 @@ mod shots;
 mod spec;
 mod terminal;
 mod topology;
+mod update;
 mod util;
 
 use app::*;

@@ -321,6 +321,33 @@ impl Portreeve {
                     .px(px(10.))
                     .pb(px(10.))
                     .gap(px(2.))
+                    .when_some(self.update.clone().filter(|_| !collapsed), |d, release| {
+                        d.child(
+                            h_flex()
+                                .id("update")
+                                .mx(px(4.))
+                                .mb(px(4.))
+                                .px(px(10.))
+                                .py(px(7.))
+                                .gap(px(8.))
+                                .rounded(px(8.))
+                                .cursor_pointer()
+                                .bg(p.accent_soft)
+                                .text_size(px(12.))
+                                .hover(|s| s.text_color(p.accent))
+                                .child(icon(IconName::CircleArrowUp, 14., p.accent))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .truncate()
+                                        .child(format!("Version {} is out", release.version)),
+                                )
+                                .on_click(
+                                    cx.listener(move |_, _, _, cx| cx.open_url(&release.url)),
+                                ),
+                        )
+                    })
                     .child(self.nav_item(Page::Settings, IconName::Settings, None, collapsed, cx))
                     .when(self.engine_menu && !collapsed, |d| {
                         d.child(self.engine_switcher(cx))
