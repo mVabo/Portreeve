@@ -257,6 +257,15 @@ fn open(endpoint: &str, cert_path: Option<&str>) -> Result<Docker> {
     }
 }
 
+/// The engine that tests may create and remove things on, if one is named:
+/// `PORTREEVE_TEST_ENGINE=tcp://127.0.0.1:23751 cargo test -- --ignored`.
+#[cfg(test)]
+pub fn test_engine() -> Docker {
+    let host = std::env::var("PORTREEVE_TEST_ENGINE")
+        .expect("set PORTREEVE_TEST_ENGINE to an engine that tests may use");
+    open(&host, None).expect("the test engine's address")
+}
+
 pub async fn connect(profile: EngineProfile) -> Result<Connection> {
     let candidates = profile.candidates();
     if cfg!(windows) && profile.kind == EngineKind::Colima && candidates.is_empty() {

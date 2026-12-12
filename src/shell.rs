@@ -655,6 +655,9 @@ impl Render for Portreeve {
                 ConnState::Connected(_) if !self.loaded => {
                     self.connecting_screen("engine").into_any_element()
                 }
+                ConnState::Connected(_) if self.form.is_some() => {
+                    self.form_page(cx).into_any_element()
+                }
                 ConnState::Connected(_) if self.detail.is_some() => {
                     self.detail_page(window, cx).into_any_element()
                 }
@@ -700,7 +703,9 @@ impl Render for Portreeve {
                 this.search.read(cx).focus_handle(cx).focus(window, cx);
             }))
             .on_action(cx.listener(|this, _: &Back, window, cx| {
-                if this.detail.is_some() {
+                if this.form.is_some() {
+                    this.close_form(window, cx);
+                } else if this.detail.is_some() {
                     let page = this.page;
                     this.go(page, window, cx);
                 }

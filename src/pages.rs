@@ -55,7 +55,7 @@ fn cell(width: f32) -> Div {
     div().flex_none().w(px(width)).truncate()
 }
 
-fn section_title(title: &'static str) -> Div {
+pub(crate) fn section_title(title: &'static str) -> Div {
     div()
         .text_size(px(13.))
         .font_weight(FontWeight::SEMIBOLD)
@@ -72,7 +72,7 @@ fn bar(fraction: f64, color: Hsla, p: &Pal) -> Div {
     )
 }
 
-fn chip(id: &'static str, label: String, active: bool, p: &Pal) -> Stateful<Div> {
+pub(crate) fn chip(id: &'static str, label: String, active: bool, p: &Pal) -> Stateful<Div> {
     let p = *p;
     h_flex()
         .id(id)
@@ -1069,7 +1069,17 @@ impl Portreeve {
                             }),
                         ),
                     )
-                    .child(self.prune_button(PruneKind::Containers, "Remove stopped", cx)),
+                    .child(self.prune_button(PruneKind::Containers, "Remove stopped", cx))
+                    .child(
+                        Button::new("new-container")
+                            .small()
+                            .primary()
+                            .icon(Icon::new(IconName::Plus))
+                            .label("Run")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_run_form(None, window, cx)
+                            })),
+                    ),
             )
             .child(
                 self.list_header(
@@ -1419,6 +1429,8 @@ impl Portreeve {
         };
 
         let copy_id = c.id.clone();
+        let (edit_id, edit_name) = (c.id.clone(), c.display_name().to_string());
+        let editable = c.k8s.is_none();
         let header = h_flex()
             .flex_none()
             .px(px(20.))
@@ -1480,6 +1492,22 @@ impl Portreeve {
                 h_flex()
                     .flex_none()
                     .gap(px(6.))
+                    .when(editable, |d| {
+                        d.child(
+                            Button::new("detail-edit")
+                                .small()
+                                .icon(Icon::new(IconName::Pencil))
+                                .label("Edit")
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.open_edit_form(
+                                        edit_id.clone(),
+                                        edit_name.clone(),
+                                        window,
+                                        cx,
+                                    )
+                                })),
+                        )
+                    })
                     .children(self.container_actions(c, true, cx)),
             );
 
@@ -2041,6 +2069,7 @@ impl Portreeve {
                 let key = format!("{}-{}", im.id, im.tag);
                 let busy = self.busy.contains(&reference);
                 let copy_ref = reference.clone();
+                let run_ref = reference.clone();
                 let in_use = im.in_use > 0;
                 self.list_row(eid("img", &key))
                     .child(
@@ -2082,9 +2111,21 @@ impl Portreeve {
                     .child(
                         h_flex()
                             .flex_none()
-                            .w(px(64.))
+                            .w(px(96.))
                             .justify_end()
                             .gap(px(2.))
+                            .child(
+                                icon_button(
+                                    eid("img-run", &key),
+                                    IconName::Play,
+                                    "Run a container",
+                                )
+                                .on_click(cx.listener(
+                                    move |this, _, window, cx| {
+                                        this.open_run_form(Some(run_ref.clone()), window, cx)
+                                    },
+                                )),
+                            )
                             .child(
                                 icon_button(
                                     eid("img-copy", &key),
@@ -2164,7 +2205,7 @@ impl Portreeve {
                         Some(th("SIZE", Some(80.))),
                         Some(th("CREATED", Some(120.))),
                         Some(th("STATUS", Some(90.))),
-                        Some(th("", Some(64.))),
+                        Some(th("", Some(96.))),
                     ]
                     .into_iter()
                     .flatten()

@@ -5,11 +5,13 @@ mod activity;
 mod app;
 mod config;
 mod engine;
+mod form;
 mod install;
 mod migrate;
 mod pages;
 mod shell;
 mod shots;
+mod spec;
 mod topology;
 mod util;
 
@@ -127,6 +129,13 @@ fn main() -> anyhow::Result<()> {
         .and_then(|at| args.get(at + 1))
     {
         let _ = shots::DIR.set(dir.into());
+        if let Some(scenes) = args
+            .iter()
+            .position(|a| a == "--scenes")
+            .and_then(|at| args.get(at + 1))
+        {
+            let _ = shots::SCENES.set(scenes.split(',').map(str::to_string).collect());
+        }
         if let Some(image) = args
             .iter()
             .position(|a| a == "--backdrop")

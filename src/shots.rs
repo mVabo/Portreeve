@@ -17,6 +17,9 @@ pub static DIR: OnceLock<PathBuf> = OnceLock::new();
 /// An image to put behind the window in the pictures (`--backdrop`).
 pub static BACKDROP: OnceLock<PathBuf> = OnceLock::new();
 pub static BACKDROP_BLUR: OnceLock<PathBuf> = OnceLock::new();
+/// Pictures of single features to take in place of the whole walk-through
+/// (`--scenes run-form,shell`).
+pub static SCENES: OnceLock<Vec<String>> = OnceLock::new();
 /// How much of the backdrop shows around the window, in points (about 1 cm).
 pub const MARGIN: f32 = 40.;
 
@@ -287,6 +290,53 @@ impl Portreeve {
                 if ready {
                     break;
                 }
+            }
+            if let Some(scenes) = SCENES.get() {
+                pause(1000).await;
+                // The container most worth showing: one that publishes a port.
+                let pick = this
+                    .update(cx, |this, _| {
+                        let running =
+                            || this.snap.containers.iter().filter(|c| c.state.is_active());
+                        running()
+                            .find(|c| !c.ports.is_empty())
+                            .or_else(|| running().next())
+                            .map(|c| (c.id.clone(), c.display_name().to_string()))
+                    })
+                    .ok()
+                    .flatten();
+                for scene in scenes {
+                    let pick = pick.clone();
+                    let wait = 1500;
+                    this.update_in(cx, |this, window, cx| {
+                        this.go(Page::Containers, window, cx);
+                        match (scene.as_str(), pick) {
+                            ("run-form", _) => {
+                                this.open_run_form(Some("nginx:alpine".into()), window, cx)
+                            }
+                            ("run-form-more", _) => {
+                                this.open_run_form(Some("nginx:alpine".into()), window, cx);
+                                if let Some(form) = &mut this.form {
+                                    form.extended = true;
+                                }
+                            }
+                            ("edit-form", Some((id, name))) => {
+                                this.open_edit_form(id, name, window, cx)
+                            }
+                            ("volumes", _) => this.go(Page::Volumes, window, cx),
+                            ("images", _) => this.go(Page::Images, window, cx),
+                            ("containers", _) => {}
+                            ("settings", _) => this.go(Page::Settings, window, cx),
+                            _ => println!("unknown scene {scene}"),
+                        }
+                    })
+                    .ok();
+                    cx.update(|_, cx| cx.activate(true)).ok();
+                    pause(wait).await;
+                    shoot(scene);
+                }
+                cx.update(|_, cx| cx.quit()).ok();
+                return;
             }
             pause(4000).await;
             let started = std::time::Instant::now();

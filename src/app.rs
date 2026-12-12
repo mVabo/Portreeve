@@ -301,7 +301,7 @@ pub struct Portreeve {
     pub pal: Pal,
     pub page: Page,
     pub conn: ConnState,
-    conn_epoch: u64,
+    pub(crate) conn_epoch: u64,
     connect_inflight: bool,
     pub snap: Arc<Snapshot>,
     pub loaded: bool,
@@ -329,6 +329,8 @@ pub struct Portreeve {
     pub network_rows: Vec<usize>,
     pub list_scroll: UniformListScrollHandle,
     pub detail: Option<Detail>,
+    /// The run or edit form, when it is open; it takes the place of the page.
+    pub form: Option<crate::form::ContainerForm>,
     /// The node whose connections the topology highlights.
     pub topo_focus: Option<String>,
     pub dash_edit: bool,
@@ -461,6 +463,7 @@ impl Portreeve {
             network_rows: Vec::new(),
             list_scroll: UniformListScrollHandle::new(),
             detail: None,
+            form: None,
             topo_focus: None,
             dash_edit: false,
             topo_pan: (0., 0.),
@@ -702,6 +705,7 @@ impl Portreeve {
         self.disk_at = None;
         self.busy.clear();
         self.detail = None;
+        self.form = None;
         self.snap = Arc::new(Snapshot::default());
         self.loaded = false;
         self.refreshing = false;
@@ -806,7 +810,7 @@ impl Portreeve {
         .detach();
     }
 
-    fn apply_snapshot(&mut self, snap: Snapshot, cx: &mut Context<Self>) {
+    pub(crate) fn apply_snapshot(&mut self, snap: Snapshot, cx: &mut Context<Self>) {
         self.snap = Arc::new(snap);
         self.loaded = true;
         self.sync_stat_streams();
@@ -863,9 +867,11 @@ impl Portreeve {
     // -- navigation --------------------------------------------------------
 
     pub fn go(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
-        if self.page != page || self.detail.is_some() {
+        let overlay = self.form.is_some();
+        if self.page != page || self.detail.is_some() || overlay {
             self.page = page;
             self.detail = None;
+            self.form = None;
             self.search.update(cx, |s, cx| s.set_value("", window, cx));
             self.list_scroll.scroll_to_item(0, ScrollStrategy::Top);
             self.focus.focus(window, cx);

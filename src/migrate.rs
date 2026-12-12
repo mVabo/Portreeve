@@ -329,7 +329,7 @@ async fn volumes(run: &mut Run) -> Result<()> {
 }
 
 /// Turns what `inspect` reports into the request that creates the same container.
-fn recreate_body(inspect: &serde_json::Value) -> Result<ContainerCreateBody> {
+pub(crate) fn recreate_body(inspect: &serde_json::Value) -> Result<ContainerCreateBody> {
     let mut body = inspect
         .get("Config")
         .cloned()
