@@ -307,7 +307,7 @@ impl Portreeve {
                     .flatten();
                 for scene in scenes {
                     let pick = pick.clone();
-                    let wait = 1500;
+                    let mut wait = 1500;
                     this.update_in(cx, |this, window, cx| {
                         this.go(Page::Containers, window, cx);
                         match (scene.as_str(), pick) {
@@ -322,6 +322,17 @@ impl Portreeve {
                             }
                             ("edit-form", Some((id, name))) => {
                                 this.open_edit_form(id, name, window, cx)
+                            }
+                            ("shell", Some((id, _))) => {
+                                this.open_detail(id, DetailTab::Overview, window, cx);
+                                this.open_shell(true, window, cx);
+                                let shell = this.detail.as_ref().and_then(|d| d.shell.clone());
+                                if let Some(shell) = shell {
+                                    shell.update(cx, |term, _| {
+                                        term.type_text("ls -la / && echo \"\\033[32mgreen\\033[0m and \\033[1;34mbold blue\\033[0m\"\r")
+                                    });
+                                }
+                                wait = 3000;
                             }
                             ("volumes", _) => this.go(Page::Volumes, window, cx),
                             ("images", _) => this.go(Page::Images, window, cx),

@@ -1417,13 +1417,17 @@ impl Portreeve {
                 })
                 .child(icon(name, 14., if active { p.accent } else { p.muted }))
                 .child(label)
-                .on_click(cx.listener(move |this, _, _, cx| {
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if t == DetailTab::Shell {
+                        return this.open_shell(false, window, cx);
+                    }
                     if let Some(d) = &mut this.detail {
                         d.tab = t;
                         if t == DetailTab::Logs && d.follow {
                             d.log_scroll.scroll_to_bottom();
                         }
                     }
+                    this.focus.focus(window, cx);
                     cx.notify();
                 }))
         };
@@ -1531,6 +1535,13 @@ impl Portreeve {
                 cx,
             ))
             .child(tab_button(
+                "tab-shell",
+                "Shell",
+                IconName::SquareTerminal,
+                DetailTab::Shell,
+                cx,
+            ))
+            .child(tab_button(
                 "tab-inspect",
                 "Inspect",
                 IconName::Braces,
@@ -1541,6 +1552,7 @@ impl Portreeve {
         let body = match tab {
             DetailTab::Overview => self.detail_overview(c, cx).into_any_element(),
             DetailTab::Logs => self.detail_logs(cx).into_any_element(),
+            DetailTab::Shell => self.detail_shell(c, cx).into_any_element(),
             DetailTab::Inspect => self.detail_inspect(cx).into_any_element(),
         };
 
@@ -1550,6 +1562,57 @@ impl Portreeve {
             .child(header)
             .child(tabs)
             .child(body)
+            .into_any_element()
+    }
+
+    fn detail_shell(&mut self, c: &ContainerRow, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = self.pal;
+        let mono: SharedString = self.cfg.appearance.mono_font.clone().into();
+        let Some(detail) = &self.detail else {
+            return div().into_any_element();
+        };
+        let running = c.state == CState::Running;
+        let open = |label: &'static str, cx: &mut Context<Self>| {
+            Button::new("shell-open")
+                .small()
+                .icon(Icon::new(IconName::SquareTerminal))
+                .label(label)
+                .on_click(cx.listener(|this, _, window, cx| this.open_shell(true, window, cx)))
+        };
+        let Some(shell) = detail.shell.clone() else {
+            let hint = if running {
+                "Opens bash in the container, or sh where there is no bash."
+            } else {
+                "Start the container to open a shell in it."
+            };
+            return empty_state(&p, IconName::SquareTerminal, "No shell open", hint)
+                .when(running, |d| d.child(open("Open a shell", cx)))
+                .into_any_element();
+        };
+        // Follow the theme and the font if they change while the shell is open.
+        shell.update(cx, |term, _| {
+            term.pal = p;
+            term.mono = mono;
+        });
+        let closed = shell.read(cx).closed.clone();
+        v_flex()
+            .flex_1()
+            .min_h_0()
+            .child(div().flex_1().min_h_0().p(px(12.)).child(shell))
+            .when_some(closed, |d, why| {
+                d.child(
+                    h_flex()
+                        .flex_none()
+                        .px(px(16.))
+                        .py(px(10.))
+                        .gap(px(12.))
+                        .border_t_1()
+                        .border_color(p.border)
+                        .text_color(p.muted)
+                        .child(div().flex_1().min_w_0().truncate().child(why))
+                        .when(running, |d| d.child(open("New shell", cx))),
+                )
+            })
             .into_any_element()
     }
 

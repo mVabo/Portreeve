@@ -108,6 +108,7 @@ pub enum CFilter {
 pub enum DetailTab {
     Overview,
     Logs,
+    Shell,
     Inspect,
 }
 
@@ -122,7 +123,10 @@ pub struct Detail {
     pub log_filter: Entity<InputState>,
     pub inspect: Option<serde_json::Value>,
     pub inspect_lines: Arc<Vec<SharedString>>,
+    /// The shell opened in this container, once the Shell tab has been visited.
+    pub shell: Option<Entity<crate::terminal::TerminalView>>,
     last_state: Option<CState>,
+    _shell_sub: Option<Subscription>,
     _log_stream: Option<StreamHandle>,
     _log_task: Option<Task<()>>,
     _filter_sub: Subscription,
@@ -1334,13 +1338,47 @@ impl Portreeve {
             log_filter,
             inspect: None,
             inspect_lines: Arc::new(Vec::new()),
+            shell: None,
             last_state,
+            _shell_sub: None,
             _log_stream: None,
             _log_task: None,
             _filter_sub: sub,
         });
         self.start_logs(true, cx);
         self.load_inspect(cx);
+        cx.notify();
+    }
+
+    /// Shows the Shell tab, opening a shell if there is none (or a new one,
+    /// with `fresh`).
+    pub fn open_shell(&mut self, fresh: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(docker) = self.docker() else { return };
+        let pal = self.pal;
+        let mono: SharedString = self.cfg.appearance.mono_font.clone().into();
+        let Some(detail) = &mut self.detail else {
+            return;
+        };
+        let running = self
+            .snap
+            .containers
+            .iter()
+            .any(|c| c.id == detail.id && c.state == CState::Running);
+        detail.tab = DetailTab::Shell;
+        if fresh {
+            detail.shell = None;
+        }
+        if detail.shell.is_none() && running {
+            let id = detail.id.clone();
+            let shell = cx.new(|cx| crate::terminal::TerminalView::new(docker, id, pal, mono, cx));
+            // The tab shows when the shell has ended.
+            detail._shell_sub = Some(cx.observe(&shell, |_, _, cx| cx.notify()));
+            detail.shell = Some(shell);
+        }
+        if let Some(shell) = &detail.shell {
+            let focus = shell.read(cx).focus.clone();
+            focus.focus(window, cx);
+        }
         cx.notify();
     }
 

@@ -1137,7 +1137,7 @@ pub async fn inspect_container(docker: Docker, id: String) -> Result<serde_json:
 // ---------------------------------------------------------------------------
 
 /// Aborts the background task when dropped.
-pub struct StreamHandle(tokio::task::JoinHandle<()>);
+pub struct StreamHandle(pub tokio::task::JoinHandle<()>);
 
 impl Drop for StreamHandle {
     fn drop(&mut self) {

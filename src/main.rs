@@ -12,6 +12,7 @@ mod pages;
 mod shell;
 mod shots;
 mod spec;
+mod terminal;
 mod topology;
 mod util;
 
@@ -177,6 +178,12 @@ fn main() -> anyhow::Result<()> {
                 KeyBinding::new(key!("["), Back, None),
                 KeyBinding::new(key!("q"), Quit, None),
             ]);
+            // Where Control is the shortcut key, a shell needs these for itself.
+            #[cfg(not(target_os = "macos"))]
+            cx.bind_keys(
+                ["ctrl-r", "ctrl-f", "ctrl-[", "ctrl-q"]
+                    .map(|key| KeyBinding::new(key, NoAction {}, Some("Terminal"))),
+            );
             cx.on_action(|_: &Quit, cx| cx.quit());
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
