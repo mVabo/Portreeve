@@ -661,6 +661,9 @@ impl Render for Portreeve {
                 ConnState::Connected(_) if self.compose.is_some() => {
                     self.compose_page(cx).into_any_element()
                 }
+                ConnState::Connected(_) if self.plogs.is_some() => {
+                    self.project_logs_page(cx).into_any_element()
+                }
                 ConnState::Connected(_) if self.detail.is_some() => {
                     self.detail_page(window, cx).into_any_element()
                 }
@@ -708,7 +711,7 @@ impl Render for Portreeve {
             .on_action(cx.listener(|this, _: &Back, window, cx| {
                 if this.form.is_some() {
                     this.close_form(window, cx);
-                } else if this.detail.is_some() || this.compose.is_some() {
+                } else if this.detail.is_some() || this.plogs.is_some() || this.compose.is_some() {
                     let page = this.page;
                     this.go(page, window, cx);
                 }

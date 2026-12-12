@@ -334,6 +334,17 @@ impl Portreeve {
                                 }
                                 wait = 3000;
                             }
+                            ("project-logs", _) => {
+                                let project = this
+                                    .snap
+                                    .containers
+                                    .iter()
+                                    .find_map(|c| c.project.clone());
+                                if let Some(project) = project {
+                                    this.open_project_logs(project, window, cx);
+                                }
+                                wait = 3500;
+                            }
                             ("compose", _) => {
                                 let found = this.snap.containers.iter().find_map(|c| {
                                     Some((c.compose_file.clone()?, c.project.clone()?))

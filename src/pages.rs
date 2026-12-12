@@ -837,6 +837,7 @@ impl Portreeve {
                 } => {
                     let open = !self.collapsed.contains(&project);
                     let toggle = project.clone();
+                    let logs_project = project.clone();
                     // The file the project came from, when it is on this machine.
                     let compose_file = snap
                         .containers
@@ -898,6 +899,19 @@ impl Portreeve {
                         .child(
                             h_flex()
                                 .gap(px(2.))
+                                .child(
+                                    icon_button(
+                                        eid("glogs", &project),
+                                        IconName::ScrollText,
+                                        "Logs of the whole project",
+                                    )
+                                    .on_click(cx.listener(
+                                        move |this, _, window, cx| {
+                                            cx.stop_propagation();
+                                            this.open_project_logs(logs_project.clone(), window, cx)
+                                        },
+                                    )),
+                                )
                                 .when_some(compose_file, |d, file| {
                                     d.child(
                                         icon_button(

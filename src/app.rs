@@ -335,6 +335,8 @@ pub struct Portreeve {
     pub detail: Option<Detail>,
     /// The run or edit form, when it is open; it takes the place of the page.
     pub form: Option<crate::form::ContainerForm>,
+    /// A project's logs, when they are open.
+    pub plogs: Option<crate::project::ProjectLogs>,
     /// A compose file being brought up or down.
     pub compose: Option<crate::project::ComposeView>,
     /// The node whose connections the topology highlights.
@@ -470,6 +472,7 @@ impl Portreeve {
             list_scroll: UniformListScrollHandle::new(),
             detail: None,
             form: None,
+            plogs: None,
             compose: None,
             topo_focus: None,
             dash_edit: false,
@@ -713,6 +716,7 @@ impl Portreeve {
         self.busy.clear();
         self.detail = None;
         self.form = None;
+        self.plogs = None;
         self.compose = None;
         self.snap = Arc::new(Snapshot::default());
         self.loaded = false;
@@ -875,11 +879,12 @@ impl Portreeve {
     // -- navigation --------------------------------------------------------
 
     pub fn go(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
-        let overlay = self.form.is_some() || self.compose.is_some();
+        let overlay = self.form.is_some() || self.plogs.is_some() || self.compose.is_some();
         if self.page != page || self.detail.is_some() || overlay {
             self.page = page;
             self.detail = None;
             self.form = None;
+            self.plogs = None;
             self.compose = None;
             self.search.update(cx, |s, cx| s.set_value("", window, cx));
             self.list_scroll.scroll_to_item(0, ScrollStrategy::Top);

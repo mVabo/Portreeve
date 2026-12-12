@@ -415,6 +415,8 @@ pub struct ContainerRow {
     pub ports: Vec<PortMap>,
     pub created: i64,
     pub project: Option<String>,
+    /// The Compose service this is a container of.
+    pub service: Option<String>,
     /// The compose file its project was started from, as the engine noted it.
     pub compose_file: Option<String>,
     pub networks: Vec<String>,
@@ -597,6 +599,7 @@ pub async fn snapshot(docker: Docker) -> Result<Snapshot> {
                 ports,
                 created: c.created.unwrap_or(0),
                 project: labels.get("com.docker.compose.project").cloned(),
+                service: labels.get("com.docker.compose.service").cloned(),
                 compose_file: labels
                     .get("com.docker.compose.project.config_files")
                     .and_then(|files| files.split(',').next())
