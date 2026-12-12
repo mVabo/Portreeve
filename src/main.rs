@@ -9,6 +9,7 @@ mod files;
 mod form;
 mod install;
 mod migrate;
+mod notify;
 mod pages;
 mod project;
 mod shell;

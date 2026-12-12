@@ -2875,6 +2875,48 @@ impl Portreeve {
                 ),
             ));
 
+        let notifications = section("Notifications")
+            .child(self.setting(
+                "A container stops with an error",
+                "It exited on its own with a non-zero code, or ran out of memory. Stopping one yourself does not count.",
+                self.toggle(
+                    "n-exited",
+                    cfg.notifications.exited,
+                    |c, v| c.notifications.exited = v,
+                    cx,
+                ),
+            ))
+            .child(self.setting(
+                "A container turns unhealthy",
+                "Its health check started failing.",
+                self.toggle(
+                    "n-unhealthy",
+                    cfg.notifications.unhealthy,
+                    |c, v| c.notifications.unhealthy = v,
+                    cx,
+                ),
+            ))
+            .child(self.setting(
+                "A container keeps restarting",
+                "It went down three times within a minute. Said once per bout.",
+                self.toggle(
+                    "n-loop",
+                    cfg.notifications.restart_loop,
+                    |c, v| c.notifications.restart_loop = v,
+                    cx,
+                ),
+            ))
+            .child(self.setting(
+                "System notifications",
+                "Also post these to the system while Portreeve is in the background.",
+                self.toggle(
+                    "n-system",
+                    cfg.notifications.system,
+                    |c, v| c.notifications.system = v,
+                    cx,
+                ),
+            ));
+
         let logs = section("Logs")
             .child(self.setting(
                 "History",
@@ -3128,6 +3170,7 @@ impl Portreeve {
                 .child(appearance)
                 .child(behaviour)
                 .child(logs)
+                .child(notifications)
                 .child(file),
         )
     }

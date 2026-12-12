@@ -14,6 +14,7 @@ pub struct Config {
     pub logs: Logs,
     pub dashboard: Dashboard,
     pub topology: Topology,
+    pub notifications: Notifications,
     /// Engine profiles. The one named by `general.default_engine` is tried first.
     #[serde(rename = "engine")]
     pub engines: Vec<EngineProfile>,
@@ -70,6 +71,31 @@ pub struct Logs {
     pub max_lines: usize,
     pub timestamps: bool,
     pub follow: bool,
+}
+
+/// Which troubles Portreeve speaks up about.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Notifications {
+    /// A container stopped on its own with an error, or ran out of memory.
+    pub exited: bool,
+    /// A container's health check started failing.
+    pub unhealthy: bool,
+    /// A container keeps going down and coming back.
+    pub restart_loop: bool,
+    /// Also post to the system's notifications while the window is in the background.
+    pub system: bool,
+}
+
+impl Default for Notifications {
+    fn default() -> Self {
+        Self {
+            exited: true,
+            unhealthy: true,
+            restart_loop: true,
+            system: true,
+        }
+    }
 }
 
 /// Dashboard sections, by key and title, in their default order.
@@ -141,6 +167,7 @@ impl Default for Config {
             logs: Logs::default(),
             dashboard: Dashboard::default(),
             topology: Topology::default(),
+            notifications: Notifications::default(),
             engines: default_engines(),
         }
     }

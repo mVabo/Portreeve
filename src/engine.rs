@@ -1154,9 +1154,17 @@ impl Drop for StreamHandle {
     }
 }
 
-/// Emits `()` whenever something the lists show has changed.
-pub fn watch_events(docker: Docker) -> (async_channel::Receiver<()>, StreamHandle) {
+/// Emits `()` whenever something the lists show has changed, and what
+/// happened to containers for those who want to know more.
+pub fn watch_events(
+    docker: Docker,
+) -> (
+    async_channel::Receiver<()>,
+    async_channel::Receiver<crate::notify::Happening>,
+    StreamHandle,
+) {
     let (tx, rx) = async_channel::bounded(1);
+    let (happen_tx, happen_rx) = async_channel::bounded(256);
     let handle = RT.spawn(async move {
         let mut filters = HashMap::new();
         filters.insert("type", vec!["container", "image", "volume", "network"]);
@@ -1169,6 +1177,17 @@ pub fn watch_events(docker: Docker) -> (async_channel::Receiver<()>, StreamHandl
                 if ev.action.as_deref().is_some_and(|a| a.starts_with("exec_")) {
                     continue;
                 }
+                if ev.typ == Some(bollard::models::EventMessageTypeEnum::CONTAINER) {
+                    let actor = ev.actor.unwrap_or_default();
+                    let attributes = actor.attributes.unwrap_or_default();
+                    let _ = happen_tx.try_send(crate::notify::Happening {
+                        id: actor.id.unwrap_or_default(),
+                        name: attributes.get("name").cloned().unwrap_or_default(),
+                        action: ev.action.unwrap_or_default(),
+                        exit_code: attributes.get("exitCode").and_then(|c| c.parse().ok()),
+                        at: ev.time.unwrap_or_default(),
+                    });
+                }
                 let _ = tx.try_send(());
             }
             if tx.is_closed() {
@@ -1177,7 +1196,7 @@ pub fn watch_events(docker: Docker) -> (async_channel::Receiver<()>, StreamHandl
             tokio::time::sleep(Duration::from_secs(2)).await;
         }
     });
-    (rx, StreamHandle(handle))
+    (rx, happen_rx, StreamHandle(handle))
 }
 
 #[derive(Clone, Copy, Debug, Default)]

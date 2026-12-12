@@ -368,7 +368,10 @@ pub struct Portreeve {
     pub install: Option<Install>,
     /// Progress of copying another engine's contents into this one.
     pub import: Option<Install>,
+    /// Sorts the engine's events into the troubles worth a notification.
+    tracker: crate::notify::Tracker,
 
+    _incidents: Option<Task<()>>,
     _events: Option<(StreamHandle, Task<()>)>,
     _poll: Option<Task<()>>,
     _stats_task: Task<()>,
@@ -493,6 +496,8 @@ impl Portreeve {
             config_warning,
             install: None,
             import: None,
+            tracker: Default::default(),
+            _incidents: None,
             _events: None,
             _poll: None,
             _stats_task: stats_task,
@@ -711,6 +716,7 @@ impl Portreeve {
 
     fn reset_engine_state(&mut self) {
         self._events = None;
+        self._incidents = None;
         self.stat_streams.clear();
         self.stats.clear();
         self.history.clear();
@@ -729,7 +735,20 @@ impl Portreeve {
     }
 
     fn on_connected(&mut self, conn: Connection, window: &mut Window, cx: &mut Context<Self>) {
-        let (rx, handle) = engine::watch_events(conn.docker.clone());
+        let (rx, happenings, handle) = engine::watch_events(conn.docker.clone());
+        self.tracker = Default::default();
+        self._incidents = Some(cx.spawn_in(window, async move |this, cx| {
+            while let Ok(happening) = happenings.recv().await {
+                let alive = this.update_in(cx, |this, window, cx| {
+                    if let Some(incident) = this.tracker.observe(&happening) {
+                        this.report(&happening, incident, window, cx);
+                    }
+                });
+                if alive.is_err() {
+                    break;
+                }
+            }
+        }));
         let task = cx.spawn_in(window, async move |this, cx| {
             while rx.recv().await.is_ok() {
                 // Operations emit bursts of events; one refresh covers them.
@@ -746,6 +765,54 @@ impl Portreeve {
         self.conn = ConnState::Connected(conn);
         self.refresh(cx);
         cx.notify();
+    }
+
+    /// Tells the user about a container that went wrong on its own.
+    fn report(
+        &mut self,
+        happening: &crate::notify::Happening,
+        incident: crate::notify::Incident,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::notify::Incident;
+        let wanted = &self.cfg.notifications;
+        let on = match incident {
+            Incident::Exited(_) | Incident::OutOfMemory => wanted.exited,
+            Incident::Unhealthy => wanted.unhealthy,
+            Incident::RestartLoop(_) => wanted.restart_loop,
+        };
+        // Helpers of our own come and go without anyone needing to know.
+        if !on || happening.name.is_empty() {
+            return;
+        }
+        let name = happening.name.trim_start_matches('/');
+        let (title, body) = (incident.title(name), incident.body());
+        let id = happening.id.clone();
+        let weak = cx.entity().downgrade();
+        window.push_notification(
+            Notification::warning(body.clone())
+                .title(title.clone())
+                .on_click(move |_, window, cx| {
+                    let id = id.clone();
+                    weak.update(cx, |this, cx| {
+                        if this.snap.containers.iter().any(|c| c.id == id) {
+                            this.form = None;
+                            this.open_detail(id, DetailTab::Logs, window, cx);
+                        }
+                    })
+                    .ok();
+                }),
+            cx,
+        );
+        if wanted.system && !window.is_window_active() {
+            cx.show_system_notification(SystemNotification {
+                tag: format!("portreeve-{}", happening.id).into(),
+                title: title.into(),
+                body: body.into(),
+                actions: Vec::new(),
+            });
+        }
     }
 
     fn start_poll(&mut self, window: &mut Window, cx: &mut Context<Self>) {
