@@ -314,7 +314,7 @@ pub struct Portreeve {
 
     pub stats: HashMap<String, StatSample>,
     pub disk: Option<engine::DiskUsage>,
-    disk_at: Option<std::time::Instant>,
+    pub(crate) disk_at: Option<std::time::Instant>,
     stat_streams: HashMap<String, StreamHandle>,
     stats_tx: async_channel::Sender<(String, StatSample)>,
     pub busy: HashSet<String>,
@@ -335,6 +335,8 @@ pub struct Portreeve {
     pub detail: Option<Detail>,
     /// The run or edit form, when it is open; it takes the place of the page.
     pub form: Option<crate::form::ContainerForm>,
+    /// A compose file being brought up or down.
+    pub compose: Option<crate::project::ComposeView>,
     /// The node whose connections the topology highlights.
     pub topo_focus: Option<String>,
     pub dash_edit: bool,
@@ -468,6 +470,7 @@ impl Portreeve {
             list_scroll: UniformListScrollHandle::new(),
             detail: None,
             form: None,
+            compose: None,
             topo_focus: None,
             dash_edit: false,
             topo_pan: (0., 0.),
@@ -710,6 +713,7 @@ impl Portreeve {
         self.busy.clear();
         self.detail = None;
         self.form = None;
+        self.compose = None;
         self.snap = Arc::new(Snapshot::default());
         self.loaded = false;
         self.refreshing = false;
@@ -871,11 +875,12 @@ impl Portreeve {
     // -- navigation --------------------------------------------------------
 
     pub fn go(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
-        let overlay = self.form.is_some();
+        let overlay = self.form.is_some() || self.compose.is_some();
         if self.page != page || self.detail.is_some() || overlay {
             self.page = page;
             self.detail = None;
             self.form = None;
+            self.compose = None;
             self.search.update(cx, |s, cx| s.set_value("", window, cx));
             self.list_scroll.scroll_to_item(0, ScrollStrategy::Top);
             self.focus.focus(window, cx);

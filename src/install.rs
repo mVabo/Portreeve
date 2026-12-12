@@ -44,14 +44,14 @@ fn bin_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-fn find(name: &str) -> Option<PathBuf> {
+pub(crate) fn find(name: &str) -> Option<PathBuf> {
     bin_dirs()
         .into_iter()
         .map(|d| d.join(name))
         .find(|p| p.exists())
 }
 
-fn path_env() -> String {
+pub(crate) fn path_env() -> String {
     std::env::join_paths(bin_dirs())
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default()

@@ -837,6 +837,15 @@ impl Portreeve {
                 } => {
                     let open = !self.collapsed.contains(&project);
                     let toggle = project.clone();
+                    // The file the project came from, when it is on this machine.
+                    let compose_file = snap
+                        .containers
+                        .iter()
+                        .filter(|c| c.project.as_deref() == Some(project.as_str()))
+                        .find_map(|c| c.compose_file.clone())
+                        .map(std::path::PathBuf::from)
+                        .filter(|file| file.exists());
+                    let compose_project = project.clone();
                     let group_btn = |key: &str,
                                      name: IconName,
                                      tip: &'static str,
@@ -889,6 +898,26 @@ impl Portreeve {
                         .child(
                             h_flex()
                                 .gap(px(2.))
+                                .when_some(compose_file, |d, file| {
+                                    d.child(
+                                        icon_button(
+                                            eid("gcompose", &project),
+                                            IconName::FileCode,
+                                            "Compose file: update, up or down",
+                                        )
+                                        .on_click(
+                                            cx.listener(move |this, _, window, cx| {
+                                                cx.stop_propagation();
+                                                this.open_compose(
+                                                    file.clone(),
+                                                    Some(compose_project.clone()),
+                                                    window,
+                                                    cx,
+                                                )
+                                            }),
+                                        ),
+                                    )
+                                })
                                 .child(group_btn(
                                     "gstart",
                                     IconName::Play,
@@ -1070,6 +1099,16 @@ impl Portreeve {
                         ),
                     )
                     .child(self.prune_button(PruneKind::Containers, "Remove stopped", cx))
+                    .child(
+                        Button::new("open-compose")
+                            .small()
+                            .icon(Icon::new(IconName::FileCode))
+                            .label("Compose")
+                            .tooltip("Bring up a project from a compose file")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.pick_compose_file(window, cx)
+                            })),
+                    )
                     .child(
                         Button::new("new-container")
                             .small()

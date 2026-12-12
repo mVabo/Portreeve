@@ -9,6 +9,7 @@ mod form;
 mod install;
 mod migrate;
 mod pages;
+mod project;
 mod shell;
 mod shots;
 mod spec;

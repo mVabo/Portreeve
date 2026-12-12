@@ -334,6 +334,20 @@ impl Portreeve {
                                 }
                                 wait = 3000;
                             }
+                            ("compose", _) => {
+                                let found = this.snap.containers.iter().find_map(|c| {
+                                    Some((c.compose_file.clone()?, c.project.clone()?))
+                                });
+                                if let Some((file, project)) = found {
+                                    this.open_compose(file.into(), Some(project), window, cx);
+                                    this.run_compose(
+                                        crate::project::ComposeAction::Up,
+                                        window,
+                                        cx,
+                                    );
+                                }
+                                wait = 6000;
+                            }
                             ("volumes", _) => this.go(Page::Volumes, window, cx),
                             ("images", _) => this.go(Page::Images, window, cx),
                             ("containers", _) => {}
