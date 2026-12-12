@@ -109,6 +109,7 @@ pub enum DetailTab {
     Overview,
     Logs,
     Shell,
+    Files,
     Inspect,
 }
 
@@ -125,6 +126,8 @@ pub struct Detail {
     pub inspect_lines: Arc<Vec<SharedString>>,
     /// The shell opened in this container, once the Shell tab has been visited.
     pub shell: Option<Entity<crate::terminal::TerminalView>>,
+    /// The folder the Files tab is looking at, once it has been visited.
+    pub files: Option<crate::files::FilesState>,
     last_state: Option<CState>,
     _shell_sub: Option<Subscription>,
     _log_stream: Option<StreamHandle>,
@@ -1349,6 +1352,7 @@ impl Portreeve {
             inspect: None,
             inspect_lines: Arc::new(Vec::new()),
             shell: None,
+            files: None,
             last_state,
             _shell_sub: None,
             _log_stream: None,

@@ -359,6 +359,11 @@ impl Portreeve {
                                 }
                                 wait = 6000;
                             }
+                            ("files", Some((id, _))) => {
+                                this.open_detail(id, DetailTab::Overview, window, cx);
+                                this.open_files(window, cx);
+                                this.browse("/etc/nginx".into(), cx);
+                            }
                             ("volumes", _) => this.go(Page::Volumes, window, cx),
                             ("images", _) => this.go(Page::Images, window, cx),
                             ("containers", _) => {}

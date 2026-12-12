@@ -14,7 +14,7 @@ use bollard::query_parameters::{
 use futures_util::{StreamExt, TryStreamExt};
 use std::collections::HashSet;
 
-const HELPER_DIR: &str = "/portreeve-volume";
+pub(crate) const HELPER_DIR: &str = "/portreeve-volume";
 
 #[derive(Clone, Debug, Default)]
 pub struct Summary {
@@ -191,7 +191,12 @@ async fn helper_image(run: &Run) -> Result<Option<String>> {
     Ok(shared.into_iter().next().map(|i| i.0))
 }
 
-async fn helper(docker: &Docker, image: &str, volume: &str, read_only: bool) -> Result<String> {
+pub(crate) async fn helper(
+    docker: &Docker,
+    image: &str,
+    volume: &str,
+    read_only: bool,
+) -> Result<String> {
     let bind = format!(
         "{volume}:{HELPER_DIR}{}",
         if read_only { ":ro" } else { "" }
@@ -214,7 +219,7 @@ async fn helper(docker: &Docker, image: &str, volume: &str, read_only: bool) -> 
     Ok(created.id)
 }
 
-async fn drop_helper(docker: &Docker, id: &str) {
+pub(crate) async fn drop_helper(docker: &Docker, id: &str) {
     let _ = docker
         .remove_container(
             id,

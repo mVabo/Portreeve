@@ -1474,6 +1474,9 @@ impl Portreeve {
                     if t == DetailTab::Shell {
                         return this.open_shell(false, window, cx);
                     }
+                    if t == DetailTab::Files {
+                        return this.open_files(window, cx);
+                    }
                     if let Some(d) = &mut this.detail {
                         d.tab = t;
                         if t == DetailTab::Logs && d.follow {
@@ -1595,6 +1598,13 @@ impl Portreeve {
                 cx,
             ))
             .child(tab_button(
+                "tab-files",
+                "Files",
+                IconName::Folder,
+                DetailTab::Files,
+                cx,
+            ))
+            .child(tab_button(
                 "tab-inspect",
                 "Inspect",
                 IconName::Braces,
@@ -1606,6 +1616,7 @@ impl Portreeve {
             DetailTab::Overview => self.detail_overview(c, cx).into_any_element(),
             DetailTab::Logs => self.detail_logs(cx).into_any_element(),
             DetailTab::Shell => self.detail_shell(c, cx).into_any_element(),
+            DetailTab::Files => self.detail_files(c.state, cx).into_any_element(),
             DetailTab::Inspect => self.detail_inspect(cx).into_any_element(),
         };
 
@@ -2389,24 +2400,57 @@ impl Portreeve {
                             })),
                     )
                     .child(
-                        h_flex().flex_none().w(px(40.)).justify_end().child(
-                            icon_button(
-                                eid("vol-rm", &v.name),
-                                IconName::Trash,
-                                if in_use {
-                                    "In use by a container"
-                                } else {
-                                    "Remove"
-                                },
+                        h_flex()
+                            .flex_none()
+                            .w(px(96.))
+                            .justify_end()
+                            .gap(px(2.))
+                            .child(
+                                icon_button(
+                                    eid("vol-save", &v.name),
+                                    IconName::HardDriveDownload,
+                                    "Back up to a .tar file",
+                                )
+                                .disabled(self.busy.contains(&v.name))
+                                .on_click(cx.listener({
+                                    let name = v.name.clone();
+                                    move |this, _, window, cx| {
+                                        this.backup_volume(name.clone(), window, cx)
+                                    }
+                                })),
                             )
-                            .disabled(in_use)
-                            .loading(self.busy.contains(&v.name))
-                            .on_click(cx.listener(
-                                move |this, _, window, cx| {
-                                    this.request(Act::RemoveVolume(name.clone()), window, cx)
-                                },
-                            )),
-                        ),
+                            .child(
+                                icon_button(
+                                    eid("vol-load", &v.name),
+                                    IconName::HardDriveUpload,
+                                    "Restore from a .tar file",
+                                )
+                                .disabled(self.busy.contains(&v.name))
+                                .on_click(cx.listener({
+                                    let name = v.name.clone();
+                                    move |this, _, window, cx| {
+                                        this.restore_volume(name.clone(), window, cx)
+                                    }
+                                })),
+                            )
+                            .child(
+                                icon_button(
+                                    eid("vol-rm", &v.name),
+                                    IconName::Trash,
+                                    if in_use {
+                                        "In use by a container"
+                                    } else {
+                                        "Remove"
+                                    },
+                                )
+                                .disabled(in_use)
+                                .loading(self.busy.contains(&v.name))
+                                .on_click(cx.listener(
+                                    move |this, _, window, cx| {
+                                        this.request(Act::RemoveVolume(name.clone()), window, cx)
+                                    },
+                                )),
+                            ),
                     )
                     .into_any_element()
             })
@@ -2438,7 +2482,7 @@ impl Portreeve {
                         Some(th("DRIVER", Some(90.))),
                         self.wide().then(|| th("MOUNT POINT", Some(320.))),
                         Some(th("STATUS", Some(110.))),
-                        Some(th("", Some(40.))),
+                        Some(th("", Some(96.))),
                     ]
                     .into_iter()
                     .flatten()

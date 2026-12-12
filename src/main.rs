@@ -5,6 +5,7 @@ mod activity;
 mod app;
 mod config;
 mod engine;
+mod files;
 mod form;
 mod install;
 mod migrate;
