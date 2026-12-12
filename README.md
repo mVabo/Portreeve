@@ -92,9 +92,32 @@ JSON, and streaming logs with filter and follow.
 | --- | --- |
 | ![Container detail](docs/screenshots/light/container.jpg) | ![Container logs](docs/screenshots/dark/logs.jpg) |
 
+There is more to do with a container than watch it:
+
+- **Run** one from an image with a form for the name, ports, environment, volumes and restart
+  policy, and more options behind a button: command, entrypoint, user, network, limits, labels.
+  The form shows the `docker run` command it amounts to.
+- **Edit** a container's settings. Saving replaces it with a new one of the same name; the old
+  one is put back if the new one will not start.
+- **Shell**: a terminal inside the container, in a tab next to its logs.
+- **Files**: look around inside a running container, copy files and folders in and out.
+- **Update**: images with a newer version in their registry are marked, and a container can be
+  recreated from the newer image in one click.
+
+For Compose projects, **Compose** on the Containers page brings a `compose.yaml` up, pulls
+newer images and recreates, or takes the project down, using `docker compose` against the
+engine you are connected to. A project's logs can be read side by side, one colour per
+service, and saved to a file.
+
+Portreeve tells you when a container exits with an error, runs out of memory, turns unhealthy
+or keeps restarting, also as system notifications while it is in the background. On macOS and
+Windows an icon in the menu bar or tray shows how many containers are running and starts and
+stops projects; Portreeve can stay running behind it when the window is closed.
+
 ## Images, volumes and networks
 
-Pull, remove and clean up, with what is in use and what is not. There is also a Kubernetes
+Pull, remove and clean up, with what is in use and what is not. A volume can be backed up to a
+`.tar` file and restored from one. There is also a Kubernetes
 view for pods running on the engine, grouped by namespace.
 
 | | | |
@@ -203,6 +226,7 @@ Cmd on macOS, Ctrl on Linux and Windows.
 | , | Settings |
 | R | Refresh |
 | F | Search |
+| K | Command palette: pages, containers, projects and engines by name |
 | [ | Back |
 
 ## Trying it without your own containers
