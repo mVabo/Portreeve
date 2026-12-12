@@ -104,11 +104,16 @@ impl Default for Notifications {
 pub struct Updates {
     /// Ask GitHub once a day whether there is a newer Portreeve.
     pub check: bool,
+    /// Ask the registries once a day whether the images here have newer versions.
+    pub images: bool,
 }
 
 impl Default for Updates {
     fn default() -> Self {
-        Self { check: true }
+        Self {
+            check: true,
+            images: true,
+        }
     }
 }
 

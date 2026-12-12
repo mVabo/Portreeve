@@ -1002,7 +1002,16 @@ impl Portreeve {
                                 }),
                         )
                         .when(wide, |d| {
-                            d.child(cell(230.).text_color(p.muted).child(c.image.clone()))
+                            d.child(
+                                cell(230.).text_color(p.muted).child(
+                                    h_flex()
+                                        .gap(px(6.))
+                                        .child(div().truncate().child(c.image.clone()))
+                                        .when(self.outdated.contains(&c.image), |d| {
+                                            d.child(icon(IconName::CircleArrowUp, 13., p.accent))
+                                        }),
+                                ),
+                            )
                         })
                         .child(
                             div()
@@ -1552,6 +1561,21 @@ impl Portreeve {
                 h_flex()
                     .flex_none()
                     .gap(px(6.))
+                    .when(editable && self.outdated.contains(&c.image), |d| {
+                        let id = c.id.clone();
+                        d.child(
+                            Button::new("detail-update")
+                                .small()
+                                .primary()
+                                .icon(Icon::new(IconName::CircleArrowUp))
+                                .label("Update")
+                                .tooltip("Pull the newer image and replace this container with one made from it")
+                                .loading(self.busy.contains(&c.id))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.update_container(id.clone(), window, cx)
+                                })),
+                        )
+                    })
                     .when(editable, |d| {
                         d.child(
                             Button::new("detail-edit")
@@ -2197,6 +2221,8 @@ impl Portreeve {
                 let busy = self.busy.contains(&reference);
                 let copy_ref = reference.clone();
                 let run_ref = reference.clone();
+                let pull_ref = reference.clone();
+                let outdated = self.outdated.contains(&reference);
                 let in_use = im.in_use > 0;
                 self.list_row(eid("img", &key))
                     .child(
@@ -2229,7 +2255,9 @@ impl Portreeve {
                         div()
                             .flex_none()
                             .w(px(90.))
-                            .child(h_flex().child(if in_use {
+                            .child(h_flex().child(if outdated {
+                                pill("Update", p.accent)
+                            } else if in_use {
                                 pill("In use", p.green)
                             } else {
                                 pill("Unused", p.faint)
@@ -2238,9 +2266,23 @@ impl Portreeve {
                     .child(
                         h_flex()
                             .flex_none()
-                            .w(px(96.))
+                            .w(px(120.))
                             .justify_end()
                             .gap(px(2.))
+                            .when(outdated, |d| {
+                                d.child(
+                                    icon_button(
+                                        eid("img-update", &key),
+                                        IconName::CircleArrowUp,
+                                        "Pull the newer version",
+                                    )
+                                    .on_click(cx.listener(
+                                        move |this, _, window, cx| {
+                                            this.pull_reference(pull_ref.clone(), window, cx)
+                                        },
+                                    )),
+                                )
+                            })
                             .child(
                                 icon_button(
                                     eid("img-run", &key),
@@ -2321,6 +2363,15 @@ impl Portreeve {
                             .text_color(p.muted)
                             .when_some(pulling, |d, line| d.child(line)),
                     )
+                    .child(
+                        Button::new("check-images")
+                            .small()
+                            .icon(Icon::new(IconName::RefreshCw))
+                            .label("Check for updates")
+                            .tooltip("Ask the registries whether these images have newer versions")
+                            .loading(self.image_checking)
+                            .on_click(cx.listener(|this, _, _, cx| this.check_images(cx))),
+                    )
                     .child(self.prune_button(PruneKind::Images, "Remove unused", cx)),
             )
             .child(
@@ -2332,7 +2383,7 @@ impl Portreeve {
                         Some(th("SIZE", Some(80.))),
                         Some(th("CREATED", Some(120.))),
                         Some(th("STATUS", Some(90.))),
-                        Some(th("", Some(96.))),
+                        Some(th("", Some(120.))),
                     ]
                     .into_iter()
                     .flatten()
@@ -2965,6 +3016,17 @@ impl Portreeve {
                             })),
                     ),
             );
+
+        let updates = updates.child(self.setting(
+            "Look for newer images",
+            "Asks the registries once a day whether the images on the engine have newer versions, and marks the ones that do.",
+            self.toggle(
+                "u-images",
+                cfg.updates.images,
+                |c, v| c.updates.images = v,
+                cx,
+            ),
+        ));
 
         let logs = section("Logs")
             .child(self.setting(
