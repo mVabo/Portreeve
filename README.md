@@ -31,15 +31,32 @@ irm https://raw.githubusercontent.com/mVabo/Portreeve/main/scripts/install.ps1 |
 </picture>
 </div>
 
-Portreeve is written in Rust with [GPUI](https://www.gpui.rs), so it opens instantly and stays
-light. It talks to Docker Engine, Moby (Rancher Desktop), Colima and remote engines over the
-Docker Engine API, and can run several of them side by side.
+Portreeve is a desktop app for the containers on your own machine: an alternative to the
+Docker Desktop window that works with the engine you choose. It talks to Colima, Docker
+Engine, Moby (Rancher Desktop) and remote engines over the Docker Engine API, can run several
+of them side by side, and sets Colima up for you if you have no engine yet.
+
+It is written in Rust with [GPUI](https://www.gpui.rs), so it opens instantly and stays light.
+There is nothing to host: no server, no container holding the Docker socket, no login and no
+open port.
 
 Developed and tested on macOS. Linux and Windows support is written but has not been tried on
 a real machine yet; reports are welcome.
 
 The pictures here follow your GitHub theme, and all show a
 [demo engine](#trying-it-without-your-own-containers) with made-up projects.
+
+## Where it fits
+
+**On your laptop or workstation.** Portreeve replaces the window, not the engine. Keep Colima,
+Docker Engine or Rancher Desktop underneath, and get a dashboard, a terminal in each
+container, Compose, notifications and a menu bar icon on top. Everything on one running engine
+can be copied into another, so trying a different engine does not mean starting over.
+
+**Not on a server.** Web interfaces such as Portainer and Arcane are built for that: you host
+them next to your containers and open them in a browser from any device, with accounts and
+many hosts at once. Portreeve does none of that. It reaches a remote engine over `ssh://` or
+`tcp://` from your desktop, for one person at a time.
 
 ## Topology
 
