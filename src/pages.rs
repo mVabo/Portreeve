@@ -3028,6 +3028,38 @@ impl Portreeve {
             ),
         ));
 
+        let tray_name = if cfg!(target_os = "macos") {
+            "Menu bar icon"
+        } else {
+            "Tray icon"
+        };
+        let tray = section(tray_name)
+            .child(self.setting(
+                "Show the icon",
+                "Shows how many containers are running, and starts or stops whole projects from its menu.",
+                Switch::new("t-enabled")
+                    .checked(cfg.tray.enabled)
+                    .on_click(cx.listener(|this, on: &bool, window, cx| {
+                        let on = *on;
+                        this.set_cfg(|c| c.tray.enabled = on, window, cx);
+                        if on {
+                            crate::tray::install(cx);
+                        } else {
+                            crate::tray::remove(cx);
+                        }
+                    })),
+            ))
+            .child(self.setting(
+                "Keep running when the window is closed",
+                "Portreeve stays behind the icon, so notifications keep coming. Quit from the icon's menu.",
+                self.toggle(
+                    "t-keep",
+                    cfg.tray.keep_running,
+                    |c, v| c.tray.keep_running = v,
+                    cx,
+                ),
+            ));
+
         let logs = section("Logs")
             .child(self.setting(
                 "History",
@@ -3282,6 +3314,7 @@ impl Portreeve {
                 .child(behaviour)
                 .child(logs)
                 .child(notifications)
+                .when(crate::tray::SUPPORTED, |d| d.child(tray))
                 .child(updates)
                 .child(file),
         )

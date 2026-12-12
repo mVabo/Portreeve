@@ -18,6 +18,7 @@ mod shots;
 mod spec;
 mod terminal;
 mod topology;
+mod tray;
 mod update;
 mod util;
 

@@ -661,6 +661,7 @@ impl Portreeve {
 impl Render for Portreeve {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.rebuild_rows(cx);
+        crate::tray::update(self.tray_summary(), cx);
         let sidebar_w = if self.cfg.appearance.sidebar_collapsed {
             64.
         } else {

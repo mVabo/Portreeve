@@ -38,3 +38,7 @@ opt-level = 3
 lto = "thin"
 codegen-units = 4
 strip = true
+
+# The menu bar / notification area icon. Linux would need GTK for it.
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+tray-icon = { version = "0.21", default-features = false }

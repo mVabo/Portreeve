@@ -16,6 +16,7 @@ pub struct Config {
     pub topology: Topology,
     pub notifications: Notifications,
     pub updates: Updates,
+    pub tray: Tray,
     /// Engine profiles. The one named by `general.default_engine` is tried first.
     #[serde(rename = "engine")]
     pub engines: Vec<EngineProfile>,
@@ -72,6 +73,26 @@ pub struct Logs {
     pub max_lines: usize,
     pub timestamps: bool,
     pub follow: bool,
+}
+
+/// The icon in the menu bar (macOS) or notification area (Windows).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Tray {
+    /// Show the icon, with the number of running containers and the projects.
+    pub enabled: bool,
+    /// Closing the window leaves Portreeve running behind the icon, so that
+    /// notifications keep coming.
+    pub keep_running: bool,
+}
+
+impl Default for Tray {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            keep_running: false,
+        }
+    }
 }
 
 /// Which troubles Portreeve speaks up about.
@@ -188,6 +209,7 @@ impl Default for Config {
             topology: Topology::default(),
             notifications: Notifications::default(),
             updates: Updates::default(),
+            tray: Tray::default(),
             engines: default_engines(),
         }
     }

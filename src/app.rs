@@ -524,6 +524,32 @@ impl Portreeve {
             _stats_task: stats_task,
             _subs: subs,
         };
+        cx.set_global(crate::tray::AppHandle {
+            app: cx.entity().downgrade(),
+            window: window.window_handle(),
+        });
+        if this.cfg.tray.enabled && crate::shots::DIR.get().is_none() {
+            crate::tray::install(cx);
+        }
+        // With the icon to come back through, closing the window can leave
+        // the app running.
+        let weak = cx.entity().downgrade();
+        window.on_window_should_close(cx, move |window, cx| {
+            let keep = weak
+                .read_with(cx, |this, _| {
+                    this.cfg.tray.enabled && this.cfg.tray.keep_running
+                })
+                .unwrap_or(false);
+            if !keep || !crate::tray::SUPPORTED {
+                return true;
+            }
+            if cfg!(target_os = "macos") {
+                cx.hide();
+            } else {
+                window.minimize_window();
+            }
+            false
+        });
         this.apply_theme(window, cx);
         this.start_poll(window, cx);
         this.watch_for_updates(window, cx);
@@ -790,6 +816,37 @@ impl Portreeve {
         self.conn = ConnState::Connected(conn);
         self.refresh(cx);
         cx.notify();
+    }
+
+    /// What the tray icon should say right now.
+    pub fn tray_summary(&self) -> crate::tray::Summary {
+        let mut summary = crate::tray::Summary::default();
+        match &self.conn {
+            ConnState::Connected(conn) => {
+                summary.engine = conn.info.profile.clone();
+                summary.connected = true;
+            }
+            ConnState::Connecting(_) => summary.engine = "Connecting…".into(),
+            ConnState::Failed(_) => summary.engine = "No engine connected".into(),
+        }
+        for c in self.snap.plain() {
+            summary.total += 1;
+            let running = c.state.is_active();
+            summary.running += running as usize;
+            if let Some(project) = &c.project {
+                match summary.projects.iter_mut().find(|p| p.0 == *project) {
+                    Some(entry) => {
+                        entry.1 += running as usize;
+                        entry.2 += 1;
+                    }
+                    None => summary
+                        .projects
+                        .push((project.clone(), running as usize, 1)),
+                }
+            }
+        }
+        summary.projects.sort();
+        summary
     }
 
     /// Tells the user about a container that went wrong on its own.
