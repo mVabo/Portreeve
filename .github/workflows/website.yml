@@ -1,5 +1,7 @@
 name: Website
 
+# Checks that the site builds. Cloudflare deploys it: the repository is
+# connected to the Worker, which builds website/ on every push to main.
 on:
   push:
     branches: [main]
@@ -19,14 +21,13 @@ on:
 permissions:
   contents: read
 
-# One deployment at a time; a run that is already deploying is left to finish.
 concurrency:
   group: website-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   site:
-    name: Build and deploy
+    name: Build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -44,16 +45,3 @@ jobs:
       - run: npm run build
       # Checks what would be uploaded; needs no account.
       - run: npx cf deploy .vitepress/dist --dry-run
-      # The site goes to Cloudflare as a Worker that serves static files. Only
-      # this step sees the secrets, and pull requests never deploy.
-      - name: Deploy to Cloudflare
-        if: github.event_name != 'pull_request'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::warning::Not deployed: the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are not set."
-            exit 0
-          fi
-          npx cf deploy .vitepress/dist
