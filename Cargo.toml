@@ -48,4 +48,4 @@ strip = true
 
 # The menu bar / notification area icon. Linux would need GTK for it.
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
-tray-icon = { version = "0.21", default-features = false }
+tray-icon = { version = "0.28", default-features = false }
