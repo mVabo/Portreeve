@@ -29,7 +29,7 @@ tar = { version = "0.4", default-features = false }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "time", "sync", "process", "io-util", "fs"] }
 toml = "1.2.3"
 tower-service = "0.3"
-vt100 = "0.16"
+vt100 = "0.18"
 
 # Remote engines over SSH go through the system's OpenSSH client, which bollard
 # only supports on Unix.
